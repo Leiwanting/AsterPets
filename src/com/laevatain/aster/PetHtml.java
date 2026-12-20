@@ -178,7 +178,7 @@ public final class PetHtml {
                 // 不经过 pixi 的 crossOrigin 逻辑，HarmonyOS 也不会拦。
                 if (isTexture(low)) {
                     writeBytes(new File(resDir, rel), data);
-                    map.put(rel, "res/" + rel);
+                    map.put(rel, urlPath("res/" + rel));
                 } else {
                     inline.put(rel, "data:" + mimeOf(low) + ";base64," + b64(data));
                 }
@@ -195,7 +195,7 @@ public final class PetHtml {
                 String low = rel.toLowerCase();
                 if (isTexture(low)) {
                     writeBytes(new File(resDir, rel), data);
-                    map.put(rel, "res/" + rel);
+                    map.put(rel, urlPath("res/" + rel));
                 } else {
                     inline.put(rel, "data:" + mimeOf(low) + ";base64," + b64(data));
                 }
@@ -450,6 +450,28 @@ public final class PetHtml {
     }
 
     static String b64(byte[] b) { return Base64.encodeToString(b, Base64.NO_WRAP); }
+
+    /**
+     * 路径转义。
+     *
+     * 明日方舟的模型文件名常带 #（例如 build_char_1035_wisdel_sale#14.png），
+     * 直接拼进 URL 时浏览器会把 # 之后当锚点，导致请求 404。
+     * 这里只转义会破坏 URL 的字符，保留 / 作为路径分隔。
+     */
+    static String urlPath(String p) {
+        StringBuilder sb = new StringBuilder(p.length() + 8);
+        for (int i = 0; i < p.length(); i++) {
+            char c = p.charAt(i);
+            switch (c) {
+                case '#': sb.append("%23"); break;
+                case '?': sb.append("%3F"); break;
+                case '%': sb.append("%25"); break;
+                case ' ': sb.append("%20"); break;
+                default: sb.append(c);
+            }
+        }
+        return sb.toString();
+    }
 
     private PetHtml() {}
 }
