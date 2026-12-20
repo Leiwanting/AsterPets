@@ -1,0 +1,53 @@
+# ---- 构建产物 ----
+build/
+*.apk
+*.aab
+*.ap_
+*.dex
+*.class
+
+# ---- 大体积依赖（不纳入版本控制，构建时自动下载）----
+tools/r8.jar
+sdk/
+libs/*.jar
+!libs/README.md
+
+# ---- 本地签名密钥（绝对不能提交）----
+*.jks
+*.keystore
+*.p12
+tools/aster_keystore.jks
+!tools/README.md
+
+# ---- IDE / 编辑器 ----
+.idea/
+*.iml
+.vscode/
+*.swp
+*~
+
+# ---- 系统文件 ----
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# ---- 临时文件 ----
+*.log
+*.tmp
+*.bak
+tmp/
+temp/
+
+# ---- 测试脚本产生的临时产物 ----
+test/out/
+test/frames*/
+test/*.png.tmp
+
+# ---- 版本号构建缓存 ----
+.version_code
+
+# ---- 映射文件（R8 生成）----
+mapping.txt
+
+# ---- 开发期临时验证脚本（沙盒调试用，路径硬编码，不通用）----
+test/

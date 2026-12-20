@@ -1,0 +1,266 @@
+# AsterPets
+
+简约风格的 Android 桌面宠物。支持**明日方舟 Spine 模型**与 **Live2D 模型**，可实时调节大小、透明度、触摸区域，并支持摄像头人脸追踪驱动 Live2D。
+
+> 截图待补充（放到 `docs/` 目录，命名 `screenshot-main.png` / `screenshot-pet.png` / `screenshot-drawer.png`）
+
+---
+
+## 特性
+
+### 双渲染引擎
+- **Spine**：`spine-webgl.js` 3.8 运行时，支持明日方舟全部 Spine 骨骼动画
+- **Live2D**：`pixi.js` 6.5 + Cubism Core 5.1 + `pixi-live2d-display`（Cubism 4）
+
+### 内置模型
+| 模型 | 类型 | 说明 |
+|---|---|---|
+| 维什戴尔 | Spine | 默认服装 |
+| 维什戴尔 | Spine | 忒斯特收藏/XV |
+| 维什戴尔 | Spine | 成就之星/IX |
+| 维什戴尔 | Spine | 动态立绘 |
+| 维什戴尔 | Spine | 动态立绘 · 忒斯特收藏/XV |
+| Hiyori | Live2D | 官方示例模型 |
+| 初音未来 | Live2D | — |
+| Mao | Live2D | 猫娘，含 8 个表情 |
+
+### 桌宠行为
+- 随机状态机：待机 / 走动 / 坐下 / 睡觉 / 特殊动作
+- 走动时窗口真实位移，撞到屏幕边缘自动掉头
+- 轻点互动、拖动移动并记忆位置
+- **宽幅动作自适应**：Special 这类超宽演出（可达待机宽度的 4 倍）会自动缩放，完整显示
+- **底部留白可调**：避开不同 ROM 的手势导航条
+
+### 摄像头人脸追踪
+基于 MediaPipe FaceLandmarker，实时驱动 Live2D 参数：
+- 头部转动（X/Y/Z）
+- 眨眼（眼睑开合）
+- 张嘴（口型）
+- 眼球视线
+- 眉毛动作
+
+采用**驱动式更新**：接管模型的 `update()` 循环，在 `coreModel.update()` 前写入参数，避免被动作/物理系统覆盖。
+
+### 下载导入
+- 粘贴模型直链（Spine 三件套 / Live2D json+png）
+- 粘贴压缩包链接，自动下载 → 解压 → 识别 → 安装
+- 支持格式：`zip` / `7z` / `rar`（含 RAR5）/ `tar` / `tar.gz` / `tar.bz2` / `tar.xz` / `gz` / `bz2` / `xz`
+- 自动在压缩包内递归查找模型
+- 导入后用设备端真实渲染生成缩略图
+
+### 实时日志
+内置日志面板，支持：
+- 新日志实时追加（无需关闭重开）
+- 按标签过滤（PET / JS / FACE / SIZE / HTTP / ERR）
+- 暂停与智能跟随滚动
+- 方便无电脑环境下排查问题
+
+---
+
+## 系统要求
+
+| 项 | 值 |
+|---|---|
+| 最低版本 | Android 8.0 (API 26) |
+| 目标版本 | Android 11 (API 30) |
+| 测试环境 | HarmonyOS 4.2 / HUAWEI P40 |
+| 架构 | 全平台（无 native 代码） |
+
+> **关于 targetSdk**：停在 30 是有意为之。API 31+ 对悬浮窗和前台服务有更严格的限制，而本应用不依赖新 API。侧载场景不受 Google Play 的 targetSdk 要求约束。
+
+---
+
+## 构建
+
+### 1. 准备依赖
+
+```bash
+bash tools/fetch-deps.sh
+```
+
+会下载：
+- `libs/commons-compress-1.12.jar` — 解压 zip/7z/tar/gz/bz2/xz
+- `libs/xz-1.9.jar` — xz 支持
+- `libs/slf4j-api-1.7.36.jar` — commons-compress 的日志接口
+- `libs/junrar-android.jar` — RAR / RAR5
+- `tools/r8.jar` — R8 编译器
+
+### 2. 准备 Android SDK
+
+需要 `android.jar`（API 33）和 `build-tools`（含 aapt2 / zipalign / apksigner）。
+
+```bash
+# 方式 A：用环境变量指定
+export ANDROID_HOME=/path/to/android-sdk
+export BUILD_TOOLS=$ANDROID_HOME/build-tools/34.0.0
+
+# 方式 B：直接放文件
+cp $ANDROID_HOME/platforms/android-33/android.jar sdk/android-33.jar
+```
+
+### 3. 签名密钥
+
+首次构建会自动生成 `tools/aster_keystore.jks`。
+
+**这个文件必须妥善保存** —— 丢失后无法覆盖安装，用户必须先卸载（会丢失所有设置和导入的模型）。
+
+也可以用环境变量指定自己的密钥：
+
+```bash
+export ASTER_KS=/path/to/my.jks
+export ASTER_KS_PASS=yourpassword
+export ASTER_KS_ALIAS=youralias
+```
+
+### 4. 构建
+
+```bash
+echo "0.9.0-alpha.21" > VERSION
+bash build.sh
+```
+
+产物：`build/Aster-v0.9.0-alpha.21.apk`（v1 + v2 + v3 签名）
+
+### 版本号规则
+
+`VERSION` 文件是唯一来源，遵循 SemVer 2.0.0：
+
+```
+MAJOR.MINOR.PATCH-alpha.N
+  0     9     0       20
+```
+
+`versionCode` 自动计算为 `MAJOR*10000 + MINOR*100 + PATCH`，并有单调递增保护。
+
+---
+
+## 项目结构
+
+```
+AndroidManifest.xml
+build.sh                    # 构建脚本（aapt2 → javac → R8 → 打包 → 签名）
+proguard-rules.pro          # R8 规则（不混淆，仅压缩）
+VERSION                     # 版本号单一来源
+
+assets/
+  pet.html                  # 渲染页模板
+  spine-webgl.js            # Spine 3.8 WebGL 运行时
+  face-map.js               # MediaPipe blendshape → Live2D 参数映射
+  l2d/                      # pixi.js + Cubism Core + pixi-live2d-display
+  face/                     # MediaPipe 模型（wasm + task）
+  models/                   # 内置模型
+
+src/com/laevatain/aster/
+  MainActivity.java         # 主界面：模型列表 + 抽屉 + 导入面板
+  PetService.java           # 悬浮窗服务（透明 WebView）
+  PreviewService.java       # 离屏渲染生成缩略图
+  PetHtml.java              # 生成渲染页（资源内嵌策略）
+  PetWebClient.java         # 拦截请求，从文件系统提供资源
+  Model.java / ModelStore.java      # 模型元数据与存储
+  Downloader.java / ArchiveExtractor.java
+  ModelDetector.java / ModelImporter.java
+  AssetIndex.java           # 资源索引（AssetManager.list 不可靠的兜底）
+  Prefs.java / LogCat.java / ToastUtil.java
+
+libs/                       # 第三方 jar（fetch-deps.sh 下载）
+res/                        # 布局、主题、图标
+tools/                      # R8、签名密钥、依赖脚本
+test/                       # 开发期验证脚本（非正式测试）
+```
+
+---
+
+## 技术说明
+
+### 资源加载策略
+
+页面通过 `https://aster.local/` 加载，由 `PetWebClient.shouldInterceptRequest` 从文件系统提供资源。
+
+- 小文件（skel / atlas / moc3 / json）内嵌为 base64 data URL
+- 大纹理走 `res/` 相对路径
+- 页面体积从 8MB 降到 ~2MB
+
+### 自适应缩放
+
+不同模型的骨架单位差别很大（基建小人约 400 单位，动态立绘约 1800 单位）。`computeFit()` 遍历所有 slot 顶点求真实包围盒，据此计算缩放。
+
+> **踩坑记录**：Spine 3.8 没有 `Skeleton.getBounds()`，只有 `SkeletonBounds`，且它只统计「包围盒附件」，多数角色模型没有，会得到全 0。必须遍历顶点。
+
+`computeWorldVertices` 有两套签名：
+```js
+// RegionAttachment
+att.computeWorldVertices(slot.bone, out, 0, 2);
+// MeshAttachment
+att.computeWorldVertices(slot, 0, n, out, 0, 2);
+```
+
+传错参数会写不进数据，读出来全是 `undefined`。
+
+### 每个动作单独适配
+
+同一个模型的不同动作包围盒可能差好几倍。例如维什戴尔「成就之星/IX」：
+
+| 动作 | 宽度 |
+|---|---|
+| Idle | 245 |
+| **Special** | **1020**（4.17 倍） |
+
+只按 Idle 算缩放，Special 播放时会横向溢出窗口 3 倍。所以每个动作单独计算并缓存，播放时平滑过渡。
+
+### 人脸追踪的驱动方式
+
+`Cubism4InternalModel.update()` 内部最后会调用 `coreModel.loadParameters()`，把参数恢复成动作开始时的快照。所以：
+
+- ❌ 在 `beforeModelUpdate` / `afterMotionUpdate` 里写参数 → 会被冲掉
+- ✅ 关掉 `autoUpdate`，自己用 rAF 驱动：`im.update()` → 写参数 → `cm.update()`
+
+同时需要处理 `eyeBlink`：模型自带 `EyeBlink` 分组时保留内建眨眼，否则才由人脸数据接管。
+
+### 窗口尺寸与导航栏
+
+`getMetrics()` 在部分 ROM（含 HarmonyOS 手势导航）上仍返回全屏高度，导致悬浮窗底部被导航栏盖住。所以必须主动查询导航栏高度：
+
+```java
+WindowInsets.Type.navigationBars()  // API 30+
+// 退回读系统资源
+getIdentifier("navigation_bar_height", "dimen", "android")
+```
+
+再加一层用户可调的「底部留白」兜底。
+
+---
+
+## 已知问题
+
+- **Mao 模型**的 `ParamMouthOpenY` 不存在，口型参数是 `ParamA`（已在代码中兼容）
+- **Miku 模型**的 `LipSync` / `EyeBlink` 分组为空，依赖人脸追踪驱动
+- `assets/models/` 下有 4 个未注册的模型（Amiya / Chen / Kalts / Ptilopsis，共 3.1MB），暂未接入模型列表
+- 躺/坐姿势时窗口不跟随，模型可能有偏移
+- 摄像头人脸追踪在快速切换模型时偶发 `Failed to fetch`（已加重试，未根治）
+
+---
+
+## 免责声明
+
+- 本项目的**代码**以 AGPL-3.0-only 授权
+- **模型资源**（Spine / Live2D）版权归原权利人（鹰角网络、Live2D Inc. 等）所有，仅用于学习交流，请勿商用
+- 本项目与鹰角网络、Live2D Inc. 无任何关联
+
+---
+
+## 许可证
+
+[GNU Affero General Public License v3.0 only](LICENSE)
+
+```
+Copyright (C) 2025 Laevatain
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as published
+by the Free Software Foundation, version 3 of the License only.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+GNU Affero General Public License for more details.
+```

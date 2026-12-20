@@ -1,0 +1,154 @@
+package com.laevatain.aster;
+
+import android.content.Context;
+import android.content.SharedPreferences;
+
+/** 轻量偏好存储 */
+public final class Prefs {
+    private static final String FILE = "aster_prefs";
+
+    private static SharedPreferences sp(Context c) {
+        return c.getApplicationContext().getSharedPreferences(FILE, Context.MODE_PRIVATE);
+    }
+
+    public static String getModel(Context c) {
+        String v = sp(c).getString("model", ModelStore.DEFAULT_ID);
+        return ModelStore.exists(c, v) ? v : ModelStore.DEFAULT_ID;
+    }
+    public static void setModel(Context c, String v) { sp(c).edit().putString("model", v).apply(); }
+
+    public static float getScale(Context c) { return clamp(sp(c).getFloat("scale", 1.0f), 0.4f, 2.5f); }
+    public static void setScale(Context c, float v) { sp(c).edit().putFloat("scale", clamp(v, 0.4f, 2.5f)).apply(); }
+
+    /** 渲染窗口宽度（dp），0 表示跟随大小倍率 */
+    /**
+     * 窗口基准宽度。
+     *
+     * 语义变更：v1.6.2 之前 win_w/win_h 是「最终像素尺寸」，现在改为「基准尺寸」，
+     * 最终尺寸 = 基准 × 整体大小，模型填满窗口。
+     * 老版本存的值（<=400）会被重置为 0，走默认基准，避免 0.4× 时窗口缩得过小。
+     */
+    public static int getWinW(Context c) {
+        migrateWinBase(c);
+        return Math.max(0, sp(c).getInt("win_w", 0));
+    }
+
+    /**
+     * 迁移窗口基准尺寸。
+     *
+     * v1.8.1 之前默认 220x260dp，在 423dp 宽的手机上只占屏宽 35%，
+     * 桌宠显得很小。这里一次性把旧的小值重置为 0（走屏幕比例默认值）。
+     */
+    private static void migrateWinBase(Context c) {
+        SharedPreferences p = sp(c);
+        if (p.getBoolean("win_base_migrated2", false)) return;
+        SharedPreferences.Editor e = p.edit();
+        e.putBoolean("win_base_migrated2", true).putBoolean("win_base_migrated", true);
+        int w = p.getInt("win_w", 0), h = p.getInt("win_h", 0);
+        // 旧值偏小（<300dp）就重置，让新默认值生效
+        if (w > 0 && w < 300) { e.putInt("win_w", 0); e.putInt("win_h", 0); }
+        e.apply();
+    }
+    public static void setWinW(Context c, int v) { sp(c).edit().putInt("win_w", Math.max(0, v)).apply(); }
+
+    /** 渲染窗口高度（dp），0 表示跟随大小倍率 */
+    public static int getWinH(Context c) { return Math.max(0, sp(c).getInt("win_h", 0)); }
+    public static void setWinH(Context c, int v) { sp(c).edit().putInt("win_h", Math.max(0, v)).apply(); }
+
+    /** 触摸判定区相对渲染窗口的比例（0.25 ~ 1.0） */
+    public static float getHitRatio(Context c) { return clamp(sp(c).getFloat("hit_ratio", 1.0f), 0.25f, 1.0f); }
+    public static void setHitRatio(Context c, float v) { sp(c).edit().putFloat("hit_ratio", clamp(v, 0.25f, 1.0f)).apply(); }
+
+    /** 触摸判定区垂直偏移（占窗口高度的比例，-0.5 ~ 0.5，正值往下） */
+    public static float getHitOffsetY(Context c) { return clamp(sp(c).getFloat("hit_offset_y", 0f), -0.5f, 0.5f); }
+    public static void setHitOffsetY(Context c, float v) { sp(c).edit().putFloat("hit_offset_y", clamp(v, -0.5f, 0.5f)).apply(); }
+
+    /**
+     * 底部留白比例（0 ~ 0.35）。
+     *
+     * 不同 ROM 的手势导航条高度差别很大（华为 24dp、小米 20dp、三星 16dp），
+     * 写死 12% 在某些机器上仍会被盖住一点。做成可调，用户自己拖到合适。
+     */
+    public static float getPadBottom(Context c) { return clamp(sp(c).getFloat("pad_bottom", 0.16f), 0f, 0.35f); }
+    public static void setPadBottom(Context c, float v) { sp(c).edit().putFloat("pad_bottom", clamp(v, 0f, 0.35f)).apply(); }
+
+    /**
+     * 宽幅动作（Special 等）是否自动缩小以完整显示。
+     *
+     * 背景：Wisadel/3 的 Special 宽 1020 单位，是 Idle(244) 的 4.17 倍。
+     *   true  → 自动缩到 0.48 倍，完整可见但整体变小
+     *   false → 保持待机大小，只有中间一段可见（两侧切掉）
+     *
+     * 默认 true，因为「看不到完整演出」是用户最初的抱怨。
+     */
+    public static boolean getFitWide(Context c) { return sp(c).getBoolean("fit_wide", true); }
+    public static void setFitWide(Context c, boolean v) { sp(c).edit().putBoolean("fit_wide", v).apply(); }
+
+    /** 是否启用独立触摸层（渲染层不接收触摸，只由小窗口负责拖拽/点击） */
+    /** 摄像头人脸追踪（Live2D 专用） */
+    public static boolean getFaceTrack(Context c) { return sp(c).getBoolean("face_track", false); }
+    public static void setFaceTrack(Context c, boolean v) { sp(c).edit().putBoolean("face_track", v).apply(); }
+
+    /** 人脸追踪灵敏度（0.1~1.0，越大越跟手） */
+    public static float getFaceSmooth(Context c) { return clamp(sp(c).getFloat("face_smooth", 0.5f), 0.1f, 1.0f); }
+    public static void setFaceSmooth(Context c, float v) { sp(c).edit().putFloat("face_smooth", clamp(v, 0.1f, 1.0f)).apply(); }
+
+    /** 人脸追踪增益（0.3~2.5） */
+    public static float getFaceGain(Context c) { return clamp(sp(c).getFloat("face_gain", 1.0f), 0.3f, 2.5f); }
+    public static void setFaceGain(Context c, float v) { sp(c).edit().putFloat("face_gain", clamp(v, 0.3f, 2.5f)).apply(); }
+
+    /** 头部最大转动角度（10~60） */
+    public static int getFaceAngle(Context c) { return Math.max(10, Math.min(60, sp(c).getInt("face_angle", 30))); }
+
+    /**
+     * 张嘴幅度倍率（0.2 ~ 2.0）。
+     *
+     * 不同模型的口型参数灵敏度差别很大：
+     *   Hiyori 的 ParamMouthOpenY 正常值 0~1，1.0 就张很大
+     *   Mao 的 ParamA 是 0~1 但视觉上偏小，需要放大
+     * 让用户自己调，比写死一个值适用面更广。
+     */
+    public static float getMouthGain(Context c) { return clamp(sp(c).getFloat("mouth_gain", 1.0f), 0.2f, 2.0f); }
+    public static void setMouthGain(Context c, float v) { sp(c).edit().putFloat("mouth_gain", clamp(v, 0.2f, 2.0f)).apply(); }
+    public static void setFaceAngle(Context c, int v) { sp(c).edit().putInt("face_angle", Math.max(10, Math.min(60, v))).apply(); }
+
+    /**
+     * 充满高度：只按高度适配，允许两侧超出窗口被裁掉。
+     * 适合武器/披风把包围盒撑宽的角色（如维什戴尔的十字武器），
+     * 开启后角色本体明显更大。
+     */
+    public static boolean getFillHeight(Context c) { return sp(c).getBoolean("fill_height", false); }
+    public static void setFillHeight(Context c, boolean v) { sp(c).edit().putBoolean("fill_height", v).apply(); }
+
+    public static boolean getHitLayer(Context c) { return sp(c).getBoolean("hit_layer", false); }
+    public static void setHitLayer(Context c, boolean v) { sp(c).edit().putBoolean("hit_layer", v).apply(); }
+
+    public static float getOpacity(Context c) { return clamp(sp(c).getFloat("opacity", 1.0f), 0.3f, 1.0f); }
+    public static void setOpacity(Context c, float v) { sp(c).edit().putFloat("opacity", clamp(v, 0.3f, 1.0f)).apply(); }
+
+    public static boolean getWalk(Context c) { return sp(c).getBoolean("walk", true); }
+    public static void setWalk(Context c, boolean v) { sp(c).edit().putBoolean("walk", v).apply(); }
+
+    public static boolean getSit(Context c) { return sp(c).getBoolean("sit", true); }
+    public static void setSit(Context c, boolean v) { sp(c).edit().putBoolean("sit", v).apply(); }
+
+    public static boolean getSleep(Context c) { return sp(c).getBoolean("sleep", true); }
+    public static void setSleep(Context c, boolean v) { sp(c).edit().putBoolean("sleep", v).apply(); }
+
+    public static boolean getSpecial(Context c) { return sp(c).getBoolean("special", true); }
+    public static void setSpecial(Context c, boolean v) { sp(c).edit().putBoolean("special", v).apply(); }
+
+    public static int getPosX(Context c) { return sp(c).getInt("pos_x", Integer.MIN_VALUE); }
+    public static int getPosY(Context c) { return sp(c).getInt("pos_y", Integer.MIN_VALUE); }
+    public static void setPos(Context c, int x, int y) {
+        sp(c).edit().putInt("pos_x", x).putInt("pos_y", y).apply();
+    }
+    public static void resetPos(Context c) { sp(c).edit().remove("pos_x").remove("pos_y").apply(); }
+
+    private static float clamp(float v, float lo, float hi) {
+        if (Float.isNaN(v)) return lo;
+        return Math.max(lo, Math.min(hi, v));
+    }
+
+    private Prefs() {}
+}

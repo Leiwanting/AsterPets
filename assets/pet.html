@@ -1,0 +1,1160 @@
+<!DOCTYPE html>
+<html><head><meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,minimum-scale=1,user-scalable=no">
+<title>pet</title>
+<style>
+*{margin:0;padding:0}
+html,body{width:100%;height:100%;overflow:hidden;background:transparent}
+#c{display:block;width:100%;height:100%}
+#l2d{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none}
+</style></head>
+<body>
+<canvas id="c"></canvas>
+<div id="l2d"></div>
+<script>__SPINE_JS__</script>
+<script>__FACE_MAP_JS__</script>
+<script>__L2D_JS__</script>
+<script>
+(function(){
+"use strict";
+var CFG = __CFG__;
+var KIND_LIVE2D = 1;
+var isLive2D = CFG.kind === KIND_LIVE2D;
+var c = document.getElementById("c");
+// 注意：本 WebView 用 setUseWideViewPort(false) + setInitialScale(100)，
+// window.innerWidth 返回的是物理像素（不是 CSS 像素），
+// 所以 canvas 尺寸直接用它，不能再乘 devicePixelRatio。
+var W = window.innerWidth || CFG.w, H = window.innerHeight || CFG.h;
+var dpr = 1;
+
+function nf(s){ if (window.AsterNative) { try { AsterNative.onState(s); } catch(e) {} } }
+function setSt(s){ curSt = s; nf(s); }
+function fail(msg){
+  if (window.AsterNative) { try { AsterNative.onError(String(msg)); } catch(e) {} }
+}
+function dbg(msg){
+  console.log("[Aster] " + msg);
+}
+
+var bind={}, dis={}, curSt="I", dir=1, _wacc=0, _tapP=false, _ml=1, _lt=0;
+
+/* ---------------------------------------------------------------- Spine 路径 */
+function bootSpine(){
+  // 用实际可视区域，避免窗口比 inner 大导致底部被裁
+  c.width = W; c.height = H;
+  c.style.width = W + "px"; c.style.height = H + "px";
+  c.style.opacity = CFG.opacity;
+  // 只在尺寸异常时上报，正常情况不刷日志
+  (function(){
+    if (window.AsterNative && AsterNative.onSize) {
+      try { AsterNative.onSize(window.innerWidth, window.innerHeight, dpr); } catch(e) {}
+    }
+  })();
+  var gl = c.getContext("webgl", {alpha:true, premultipliedAlpha:true, preserveDrawingBuffer:true});
+  if (!gl) { fail("no webgl"); return; }
+  gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+  var cw = c.width, ch = c.height;
+
+  function b64u8(b){ var s = atob(b); var n = s.length; var u = new Uint8Array(n); for (var i=0;i<n;i++) u[i] = s.charCodeAt(i); return u; }
+
+  var skelBytes = b64u8(CFG.skel);
+  var atlasText = atob(CFG.atlas);
+  var img = new Image();
+  img.onload = function(){ try { start(); } catch(e){ fail("boot: " + e); } };
+  img.onerror = function(){ fail("png"); };
+  // 纹理可能以相对路径给出（体积大，用 URL 避免 base64 膨胀），也可能是内嵌 base64
+  img.src = CFG.pngUrl ? CFG.pngUrl : ("data:image/png;base64," + CFG.png);
+
+  var as=null, sk=null, sh=null, ba=null, sr=null, mv=null;
+
+  /**
+   * 采样待机动作，得到骨架在世界坐标里的包围盒，
+   * 据此算出「完整装进窗口」的缩放和落点。
+   */
+  /**
+   * 计算模型在窗口里的缩放与落点。
+   *
+   * 关键：spine 3.8 没有 Skeleton.getBounds()，只有 SkeletonBounds，
+   * 而它只统计「包围盒附件」，多数角色模型没有，会得到全 0。
+   * 所以要遍历所有 slot 的顶点求真实包围盒。
+   */
+  /** 用渲染器的同款方式测量当前骨架的实际绘制范围 */
+  function measureBounds(sk) {
+    var minX = 1e9, minY = 1e9, maxX = -1e9, maxY = -1e9, cnt = 0;
+    for (var i = 0; i < sk.slots.length; i++) {
+      var slot = sk.slots[i];
+      var a = slot.getAttachment();
+      if (!a) continue;
+      var n = 0, isRegion = false;
+      var cn = a.constructor && a.constructor.name;
+      if (cn === "RegionAttachment" || (typeof a.width === "number" && a.width > 0
+          && !(typeof a.worldVerticesLength === "number" && a.worldVerticesLength > 0))) {
+        n = 8; isRegion = true;
+      } else if (typeof a.worldVerticesLength === "number" && a.worldVerticesLength > 0) {
+        n = a.worldVerticesLength;
+      } else continue;
+      var out = spine.Utils.newFloatArray(n);
+      try {
+        if (isRegion) a.computeWorldVertices(slot.bone, out, 0, 2);
+        else a.computeWorldVertices(slot, 0, n, out, 0, 2);
+      } catch (e) {
+        if (!window.__mbErr) window.__mbErr = cn + ": " + (e.message || e);
+        continue;
+      }
+      if (!window.__mbSample && n >= 2) {
+        window.__mbSample = { cn: cn, n: n, vals: [+out[0], +out[1]],
+          boneWX: slot.bone ? slot.bone.worldX : 'nobone',
+          boneX: slot.bone ? slot.bone.x : 'nobone' };
+      }
+      cnt++;
+      for (var v = 0; v + 1 < n; v += 2) {
+        var x = out[v], y = out[v + 1];
+        if (!isFinite(x) || !isFinite(y)) continue;
+        if (x < minX) minX = x;
+        if (x > maxX) maxX = x;
+        if (y < minY) minY = y;
+        if (y > maxY) maxY = y;
+      }
+    }
+    if (!(maxX > minX) || !(maxY > minY)) return null;
+    return { minX: minX, minY: minY, maxX: maxX, maxY: maxY, cnt: cnt };
+  }
+
+  /**
+   * 计算某个动作在窗口里的缩放与落点。
+   *
+   * 关键改动：不同动作的包围盒差别极大。
+   *   Wisadel/3 的 Idle 宽 244，Special 宽 1020（4.17 倍）
+   * 只按 Idle 算缩放，Special 播放时会横向溢出窗口 4 倍被切掉。
+   * 所以每个动作单独算 fit，播放时切换。
+   */
+  /**
+   * @param focus 可选 {x0,y0,x1,y1}，只按这个区域算包围盒。
+   *              用于「聚焦」某个角色（例如动态立绘里的博士）。
+   */
+  function computeFit(sd, w, h, idleName, focus) {
+    try {
+      var probe = new spine.Skeleton(sd);
+      // 关键：新建的 Skeleton 内部 _updateCache 是空的，
+      // 不调 updateCache() 的话 updateWorldTransform() 什么都不会算，
+      // 所有 bone.worldX/Y 都是 null，顶点也全是 0。
+      probe.updateCache();
+      probe.setToSetupPose();
+      var anim = (idleName && sd.findAnimation(idleName)) || sd.animations[0];
+      var pas = new spine.AnimationState(new spine.AnimationStateData(sd));
+      if (anim) pas.setAnimation(0, anim.name, true);
+
+      var minX = 1e9, minY = 1e9, maxX = -1e9, maxY = -1e9;
+      var dur = anim ? Math.max(anim.duration, 0.2) : 0.5;
+      var steps = 12;
+
+      /**
+       * 遍历所有附件顶点求包围盒。
+       *
+       * spine 3.8 的 computeWorldVertices 有两套签名：
+       *   RegionAttachment: (bone, out, offset, stride)           —— 4 个参数
+       *   MeshAttachment:   (slot, start, count, out, offset, stride) —— 6 个参数
+       * 传错参数会导致写不进数据，读出来全是 undefined。
+       */
+      function acc() {
+        var slots = probe.slots;
+        for (var si = 0; si < slots.length; si++) {
+          var slot = slots[si];
+          var att = slot.getAttachment();
+          if (!att) continue;
+          var out = null;
+          try {
+            if (typeof att.width === "number" && att.width > 0
+                && !(typeof att.worldVerticesLength === "number" && att.worldVerticesLength > 0)) {
+              // RegionAttachment：4 个角，8 个 float
+              out = new Float32Array(8);
+              att.computeWorldVertices(slot.bone, out, 0, 2);
+            } else if (typeof att.worldVerticesLength === "number" && att.worldVerticesLength > 0) {
+              // MeshAttachment
+              var n = att.worldVerticesLength;
+              out = new Float32Array(n + 8);
+              att.computeWorldVertices(slot, 0, n, out, 0, 2);
+            }
+          } catch (e) {
+            if (!window.__accErr) window.__accErr = att.constructor.name + ": " + (e.message || e);
+            continue;
+          }
+          if (!out) continue;
+          for (var vi = 0; vi + 1 < out.length; vi += 2) {
+            var x = out[vi], y = out[vi + 1];
+            if (!isFinite(x) || !isFinite(y)) continue;
+            // 聚焦模式：只统计落在指定区域内的顶点
+            if (focus && (x < focus.x0 || x > focus.x1 || y < focus.y0 || y > focus.y1)) continue;
+            if (x < minX) minX = x;
+            if (x > maxX) maxX = x;
+            if (y < minY) minY = y;
+            if (y > maxY) maxY = y;
+          }
+        }
+      }
+
+      for (var i = 0; i <= steps; i++) {
+        pas.update(dur / steps);
+        pas.apply(probe);
+        probe.updateWorldTransform();
+        acc();
+      }
+
+      window.__fitRaw = { minX: minX, minY: minY, maxX: maxX, maxY: maxY };
+      if (!(maxX > minX) || !(maxY > minY)) {
+        dbg("computeFit: no vertices, fallback");
+        return { scale: 0.38, x: w / 2, y: h * 0.05 };
+      }
+
+      var bw = maxX - minX, bh = maxY - minY;
+      /**
+       * 底部必须留出「系统手势导航条」的高度，否则脚和腿会被导航条盖住。
+       *
+       * 之前 padBottom = 2%，模型高占 96%，底边距窗口底仅 11px；
+       * 而悬浮窗底边距屏幕底只有 8dp(20px)，
+       * 合计 31px < 导航条 24dp(61px) → 腿被整条盖住。
+       *
+       * 这里改成底部留 12%，配合原生侧的导航栏高度计算，
+       * 保证脚底永远在导航条上方。
+       */
+      var padTop = 0.02;
+      var padBottom = (typeof CFG.padBottom === "number") ? CFG.padBottom : 0.16;
+      var availH = h * (1 - padTop - padBottom);
+      // 等比缩放：取宽高两个方向的较小者，保证完整可见
+      var s = Math.min(w * 0.96 / bw, availH / bh);
+      var cx = (minX + maxX) / 2;
+
+      /**
+       * 垂直定位策略。
+       *
+       * 普通动作（角色站立）→ 贴底，脚踩在 padBottom 线上，符合直觉
+       * 扁宽动作（Special 等，宽高比 > 2）→ 垂直居中
+       *
+       * 原因：Special 是 1020x347（2.94:1），缩到 0.48 后只有 167px 高，
+       * 贴底会让画面上方空出 370px，看起来像「模型掉到屏幕底部」。
+       * 居中后视觉重心正常。
+       */
+      var aspect = bw / bh;
+      var y;
+      if (aspect > 2) {
+        /**
+         * 可用区（canvas y 向上，原点在左下）：
+         *   下边界 = h * padBottom
+         *   上边界 = h * (1 - padTop)
+         * 中心 = 两者平均
+         */
+        var yLo = h * padBottom;
+        var yHi = h * (1 - padTop);
+        var centerY = (yLo + yHi) / 2;
+        y = centerY - (minY + maxY) / 2 * s;
+      } else {
+        y = h * padBottom - minY * s;
+      }
+
+      return {
+        scale: s,
+        x: w / 2 - cx * s,
+        y: y,
+        bbox: [+minX.toFixed(1), +minY.toFixed(1), +maxX.toFixed(1), +maxY.toFixed(1)],
+        bw: +bw.toFixed(1), bh: +bh.toFixed(1)
+      };
+    } catch (e) {
+      dbg("computeFit failed: " + (e && e.message ? e.message : e));
+      return { scale: 0.38, x: w / 2, y: h * 0.05 };
+    }
+  }
+  window.__computeFit = computeFit;
+
+
+  function start(){
+    var mgr = new spine.webgl.ManagedWebGLRenderingContext(gl);
+    var tex = new spine.webgl.GLTexture(mgr, img);
+    var atl = new spine.TextureAtlas(atlasText, function(){ return tex; });
+    var al = new spine.AtlasAttachmentLoader(atl);
+    var sb = new spine.SkeletonBinary(al);
+    sb.scale = CFG.spineScale * dpr;
+    var sd = sb.readSkeletonData(skelBytes);
+
+    function ca(n){
+      if (/^((Id.?le)|(Relax)).{0,2}$/i.test(n)) return "I";
+      if (/^Move.{0,2}$/i.test(n)) return "M";
+      if (/^Sit$/i.test(n)) return "S";
+      if (/^Sleep$/i.test(n)) return "L";
+      if (/^Special$/i.test(n)) return "P";
+      if (/^Interact$/i.test(n)) return "A";
+      if (/^Default.{0,2}$/i.test(n)) return "D";
+      return "O";
+    }
+    var ag = {};
+    for (var i=0;i<sd.animations.length;i++){
+      var n = sd.animations[i].name, t = ca(n);
+      if (!ag[t]) ag[t] = [];
+      ag[t].push(n);
+    }
+    bind.I = ag.I ? ag.I[0] : (ag.D ? ag.D[0] : sd.animations[0].name);
+    if (ag.A) bind.A = ag.A[0];
+    if (ag.M && CFG.allowWalk) { bind.ML = ag.M[0]; bind.MR = ag.M[0]; } else { dis.ML = true; dis.MR = true; }
+    if (ag.S && CFG.allowSit) { bind.S = ag.S[0]; } else { dis.S = true; }
+    if (ag.L && CFG.allowSleep) { bind.L = ag.L[0]; } else { dis.L = true; }
+    if (ag.P && CFG.allowSpecial) { bind.P = ag.P[0]; } else { dis.P = true; }
+    window.__hasWalk = !dis.ML;
+
+    var ST = ["I","S","L","ML","MR","P"];
+    var WT = [
+      [40,20,10,10,10,10],
+      [30,40,20,10,10,10],
+      [20,20,60,0,0,0],
+      [40,10,0,20,20,10],
+      [40,10,0,20,20,10],
+      [50,20,10,10,10,0]
+    ];
+    function ns(cur){
+      var idx = ST.indexOf(cur); if (idx < 0) idx = 0;
+      var row = WT[idx], sum = 0;
+      for (var i=0;i<row.length;i++) if (!dis[ST[i]]) sum += row[i];
+      if (sum <= 0) return "I";
+      var r = Math.random() * sum, acc = 0;
+      for (var i=0;i<row.length;i++){ if (dis[ST[i]]) continue; acc += row[i]; if (r < acc) return ST[i]; }
+      return "I";
+    }
+
+    sk = new spine.Skeleton(sd);
+    mv = new spine.webgl.Matrix4(); mv.ortho2d(0,0,cw,ch);
+    gl.viewport(0,0,c.width,c.height);
+
+    // 自适应缩放：不同模型的骨架单位差别很大（基建小人约 400 单位，
+    // 动态立绘约 1800 单位），用固定比例会让立绘被放大到只剩局部。
+    // 这里采样待机动作的包围盒，算出能完整放进窗口的缩放与位置。
+    window.__sd = sd;   // 调试用
+    window.__sk = sk;
+
+    /**
+     * 每个动作单独算适配。
+     *
+     * 为什么要这样做：
+     *   Wisadel/3 的 Special 动作宽 1020 单位，而 Idle 只有 244，
+     *   相差 4.17 倍。如果只按 Idle 算缩放，Special 播出来会横向
+     *   溢出窗口 4 倍，两侧全被切掉（用户反馈的「看不到完整演出」）。
+     *
+     * 这里把所有动作的 fit 都算出来缓存，播放时切换 + 平滑过渡。
+     */
+    /**
+     * 自动检测「次要角色」区域。
+     *
+     * 动态立绘（如 Wisadel/5）里除了主角还有别的角色，
+     * 例如博士（HM_BKH_* 头盔部件）只占整体宽度的 10%，
+     * 整体缩放后只有 50px 宽，根本看不清。
+     *
+     * 这里找出这些次要角色的世界坐标范围，供「聚焦模式」使用。
+     */
+    function detectFocusAreas(sd) {
+      var out = [];
+      try {
+        var probe = new spine.Skeleton(sd);
+        probe.updateCache(); probe.setToSetupPose();
+        probe.updateWorldTransform();
+        // 按 slot 名分组：HM_ 前缀但排除主角本体
+        var groups = {};
+        for (var i = 0; i < probe.slots.length; i++) {
+          var sl = probe.slots[i];
+          var nm = sl.data.name || "";
+          if (nm.indexOf("HM_") !== 0) continue;
+          var att = sl.getAttachment();
+          if (!att) continue;
+          var box = null;
+          try {
+            if (typeof att.width === "number" && att.width > 0
+                && !(typeof att.worldVerticesLength === "number" && att.worldVerticesLength > 0)) {
+              var o1 = new Float32Array(8);
+              att.computeWorldVertices(sl.bone, o1, 0, 2);
+              box = o1;
+            } else if (typeof att.worldVerticesLength === "number" && att.worldVerticesLength > 0) {
+              var n1 = att.worldVerticesLength;
+              var o2 = new Float32Array(n1 + 8);
+              att.computeWorldVertices(sl, 0, n1, o2, 0, 2);
+              box = o2;
+            }
+          } catch (e) { continue; }
+          if (!box) continue;
+          for (var vi = 0; vi + 1 < box.length; vi += 2) {
+            var x = box[vi], y = box[vi + 1];
+            if (!isFinite(x) || !isFinite(y)) continue;
+            if (!groups[nm]) groups[nm] = { minX: x, minY: y, maxX: x, maxY: y };
+            var g = groups[nm];
+            if (x < g.minX) g.minX = x;
+            if (x > g.maxX) g.maxX = x;
+            if (y < g.minY) g.minY = y;
+            if (y > g.maxY) g.maxY = y;
+          }
+        }
+        for (var k in groups) out.push(groups[k]);
+      } catch (e) { }
+      return out;
+    }
+
+    var focusAreas = detectFocusAreas(sd);
+    if (focusAreas.length) {
+      dbg("focus areas detected: " + focusAreas.length);
+    }
+
+    var fitCache = {};
+    function fitFor(name, focus) {
+      var key = name + (focus ? "@focus" : "");
+      if (fitCache[key]) return fitCache[key];
+      var f = computeFit(sd, cw, ch, name, focus);
+      // 兜底：算不出来就沿用待机
+      if (!f || !f.bbox) f = computeFit(sd, cw, ch, bind.I);
+      fitCache[key] = f;
+      return f;
+    }
+
+    var fit = fitFor(bind.I);
+    sk.x = fit.x; sk.y = fit.y;
+
+    // 当前显示的缩放/位置，用于过渡
+    var curX = fit.x, curY = fit.y, curS = fit.scale;
+    var targetX = fit.x, targetY = fit.y, targetS = fit.scale;
+
+    window.__fit = { x: fit.x, y: fit.y, scale: fit.scale, cw: cw, ch: ch,
+                     bbox: fit.bbox, idle: bind.I };
+
+    // 异步预计算其余动作，避免卡住首帧
+    (function warmFits(){
+      var names = [];
+      for (var i = 0; i < sd.animations.length; i++) names.push(sd.animations[i].name);
+      var idx = 0;
+      function step(){
+        if (idx >= names.length) return;
+        fitFor(names[idx++]);
+        setTimeout(step, 0);
+      }
+      setTimeout(step, 300);
+    })();
+    // 正常情况不刷日志；尺寸异常（模型被裁）时才输出，便于排查
+    if (!fit.bbox) {
+      dbg("fit fallback: scale=" + fit.scale.toFixed(3) + " win=" + cw + "x" + ch);
+    }
+
+    var asd = new spine.AnimationStateData(sk.data);
+    asd.defaultMix = CFG.mix;
+    as = new spine.AnimationState(asd);
+    _ml = Math.max(100, cw * 0.45);
+
+    /**
+     * 播放动作，同时切换适配目标。
+     *
+     * 宽幅动作（Special 等）会自动缩小以完整显示，
+     * 过渡由渲染循环里的 lerp 平滑完成，避免瞬间跳变。
+     */
+    function play(name, loop){
+      as.setAnimation(0, name, loop);
+      /**
+       * 宽幅动作适配开关。
+       *
+       * Special 这类演出动作很宽（Wisadel/3 达 1020 单位），
+       * 完整塞进窗口就要缩到 0.48 倍，整体变得很小。
+       * 用户可能更想保持原大小、只看中间一段，所以做成可关。
+       */
+      if (CFG.fitWide === false) {
+        var base = fitFor(bind.I);
+        targetX = base.x; targetY = base.y; targetS = base.scale;
+        return;
+      }
+      var f = fitFor(name);
+      targetX = f.x; targetY = f.y; targetS = f.scale;
+    }
+    function backToIdle(){ _wacc = 0; setSt("I"); play(bind.I, true); }
+
+    as.addListener({ complete: function(entry){
+      var en = entry.animation ? entry.animation.name : "";
+      if (bind.A && en === bind.A) { _tapP = false; backToIdle(); return; }
+      if (_tapP) { _tapP = false; backToIdle(); return; }
+      if (curSt === "ML" || curSt === "MR") return;
+      var nxt = ns(curSt); _wacc = 0;
+      if (nxt === "ML" || nxt === "MR") { dir = nxt === "MR" ? 1 : -1; setSt(nxt); play(bind.ML, true); }
+      else if (bind[nxt]) { setSt(nxt); play(bind[nxt], true); }
+      else backToIdle();
+    }});
+
+    sh = spine.webgl.Shader.newTwoColoredTextured(gl);
+    ba = new spine.webgl.PolygonBatcher(gl);
+    sr = new spine.webgl.SkeletonRenderer(new spine.webgl.ManagedWebGLRenderingContext(gl));
+
+    window._spineRender = function(dt){
+      if (curSt === "ML" || curSt === "MR") {
+        _wacc += CFG.walkPx * dpr * dt;
+        if (_wacc >= _ml) { _wacc = 0; dir = (curSt === "ML") ? 1 : -1; setSt("I"); as.setAnimation(0, bind.I, true); }
+      }
+      // 平滑过渡到目标缩放/位置（宽幅动作会自动缩小）
+      /**
+       * 过渡速度。
+       *
+       * 宽幅动作（Special 等）本身只有 12 秒，0.33 秒的过渡会吃掉开头，
+       * 所以按目标缩放比例动态加速：缩得越多，过渡越快。
+       */
+      // 用「目标是否明显小于当前」判断，避免过渡中 ratio 变化导致速度抖动
+      var speed = (targetS < curS * 0.75) ? 14 : 6;
+      var k = Math.min(1, dt * speed);
+      curX += (targetX - curX) * k;
+      curY += (targetY - curY) * k;
+      curS += (targetS - curS) * k;
+      sk.x = curX; sk.y = curY;
+      sk.scaleX = dir * curS; sk.scaleY = curS;
+      gl.clearColor(0,0,0,0); gl.clear(gl.COLOR_BUFFER_BIT);
+      as.update(dt); as.apply(sk); sk.updateWorldTransform();
+      sh.bind();
+      sh.setUniformi(spine.webgl.Shader.SAMPLER, 0);
+      sh.setUniform4x4f(spine.webgl.Shader.MVP_MATRIX, mv.values);
+      ba.begin(sh); sr.premultipliedAlpha = true; sr.draw(ba, sk); ba.end();
+      sh.unbind();
+
+    };
+    window._onEdge = function(b){
+      if (curSt === "ML" && b < 0) { dir = 1; backToIdle(); }
+      else if (curSt === "MR" && b > 0) { dir = -1; backToIdle(); }
+    };
+    window._stopWalk = function(){ if (curSt === "ML" || curSt === "MR") backToIdle(); };
+    window._startWalk = function(d){
+      if (!bind.ML || curSt === "ML" || curSt === "MR") return;
+      dir = d < 0 ? -1 : 1; _wacc = 0; _tapP = false;
+      setSt(dir < 0 ? "ML" : "MR"); play(bind.ML, true);
+    };
+    window._onTap = function(){
+      if (curSt === "ML" || curSt === "MR") { _wacc = 0; }
+      if (bind.A) { _tapP = false; setSt("A"); play(bind.A, false); }
+      else if (bind.P) { _tapP = true; setSt("P"); play(bind.P, false); }
+    };
+    window._setDir = function(d){ dir = d; };
+
+    setSt("I"); play(bind.I, true);
+    ready();
+  }
+}
+
+/* --------------------------------------------------------------- Live2D 路径 */
+function bootLive2D(){
+  if (!window.PIXI || !PIXI.live2d) { fail("live2d runtime missing"); return; }
+  // 用实际可视区域，避免窗口比 inner 大导致底部被裁
+  c.width = W; c.height = H;
+  c.style.width = W + "px"; c.style.height = H + "px";
+  c.style.opacity = CFG.opacity;
+  var app;
+  try {
+    /**
+     * resolution 用设备真实 dpr（2.55），但 canvas 的 CSS 尺寸保持 W×H。
+     * 这样内部按 1300×1428 渲染再缩到 510×560 显示 → 边缘锐利。
+     *
+     * 注意与 Spine 路径的区别：Spine 直接画 WebGL，改 canvas.width 会
+     * 连带改变显示尺寸，所以那边只能 1:1；PIXI 的 autoDensity 会自动
+     * 处理 CSS 尺寸，可以安全超采样。
+     */
+    var realDpr = Math.min(window.devicePixelRatio || 1, 3);
+    app = window.__app = new PIXI.Application({
+      width: W, height: H, backgroundAlpha: 0,
+      antialias: true, autoStart: true,
+      resolution: realDpr, autoDensity: true,
+      view: c
+    });
+    dbg("pixi resolution=" + realDpr);
+  } catch (e) { fail("pixi: " + e); return; }
+
+  var Files = CFG.files || {};          // base64 模式：路径 -> dataURL
+  var FileMap = CFG.fileMap || {};      // URL 模式：相对路径 -> 实际相对路径
+  var settingsJson = null;
+
+  function settingsFromText(txt) {
+    var json = JSON.parse(txt);
+    json.url = CFG.modelJsonName || "model3.json";
+    return json;
+  }
+  // modelJson 可能是 data URL，也可能直接是 base64
+  var mj = CFG.modelJson || "";
+  var comma = mj.indexOf(",");
+  if (mj.indexOf("data:") === 0 && comma > 0) mj = mj.substring(comma + 1);
+  settingsJson = settingsFromText(atob(mj));
+  startWithSettings(settingsJson);
+
+  function startWithSettings(settingsJson) {
+
+  PIXI.live2d.Live2DLoader.middlewares = [function(context, next){
+    var u = context.url, key = u;
+    while (key.indexOf("./") === 0) key = key.substring(2);
+    var data = Files[key] || Files[u];
+    if (data) {
+      var raw = atob(data.split(",")[1]);
+      if (context.type === "json") {
+        context.result = JSON.parse(raw);
+      } else if (context.type === "arraybuffer") {
+        var arr = new Uint8Array(raw.length);
+        for (var i=0;i<raw.length;i++) arr[i] = raw.charCodeAt(i);
+        context.result = arr.buffer;
+      }
+    }
+    return next();
+  }];
+
+  var settings;
+  try {
+    settings = new PIXI.live2d.Cubism4ModelSettings(settingsJson);
+  } catch (e) { fail("settings: " + e); return; }
+
+  function lookup(map, key) {
+    if (!map) return null;
+    if (map[key]) return map[key];
+    for (var mk in map) {
+      if (mk === key || mk.endsWith("/" + key) || key.endsWith("/" + mk)) return map[mk];
+    }
+    return null;
+  }
+
+  // 纹理等资源已由原生端内嵌成 data URL，这里直接返回，完全不依赖网络
+  settings.resolveURL = function(p){
+    var key = p;
+    while (key.indexOf("./") === 0) key = key.substring(2);
+    var f = lookup(Files, key);
+    if (f) return f;
+    var m = lookup(FileMap, key);
+    if (m) return m;
+    return p;
+  };
+
+  dbg("l2d start, files=" + Object.keys(Files).length + " textures=" + (settings.textures||[]).length);
+
+  // pixi 会给图片资源自动加 crossOrigin，HarmonyOS WebView 会因此拒绝加载。
+  // 这里提前用普通 Image 解码成 canvas，再注册成 pixi 的 BaseTexture，
+  // 让后续加载直接命中缓存、不再走网络图片流程。
+  var preloaded = {};
+  var pending = 0;
+
+  function preloadTextures(cb) {
+    var keys = settings.textures || [];
+    if (!keys.length) { cb(); return; }
+    pending = keys.length;
+    for (var i = 0; i < keys.length; i++) {
+      (function(key) {
+        var url = settings.resolveURL(key);
+        var img = new Image();          // 不设置 crossOrigin
+        img.onload = function() {
+          try {
+            var cv = document.createElement("canvas");
+            cv.width = img.naturalWidth || img.width;
+            cv.height = img.naturalHeight || img.height;
+            cv.getContext("2d").drawImage(img, 0, 0);
+            preloaded[key] = cv;
+            dbg("tex ok " + key + " " + cv.width + "x" + cv.height);
+          } catch (e) { dbg("tex canvas err " + key + ": " + e); }
+          if (--pending <= 0) cb();
+        };
+        img.onerror = function() {
+          dbg("tex FAIL " + key + " url=" + String(url).slice(0, 60));
+          if (--pending <= 0) cb();
+        };
+        img.src = url;
+      })(keys[i]);
+    }
+  }
+
+  preloadTextures(function() {
+    dbg("textures preloaded: " + Object.keys(preloaded).length);
+    loadModel();
+  });
+
+  /**
+   * 摄像头驱动：MediaPipe FaceLandmarker 输出 52 个 blendshape，
+   * 映射成 Live2D 标准参数后每帧写入 coreModel。
+   */
+  /**
+   * 摄像头驱动：MediaPipe FaceLandmarker 输出 blendshape，
+   * 映射成 Live2D 标准参数。
+   *
+   * 关键：必须在 internalModel 的 beforeModelUpdate 里写参数。
+   * Cubism4InternalModel.update() 的顺序是
+   *   motion -> expression -> eyeBlink -> focus -> naturalMovements -> physics -> 参数生效
+   * 如果只在 rAF 里写，会被 eyeBlink / naturalMovements 覆盖掉（眨眼、呼吸都不生效）。
+   */
+  function startFaceTrack(model) {
+    var cfg = CFG.faceOpt || {};
+    var smoothA = (cfg.smooth === undefined) ? 0.5 : cfg.smooth;   // 0..1，越大越跟手
+    var gain = (cfg.gain === undefined) ? 1.0 : cfg.gain;          // 总灵敏度
+    var angleMax = (cfg.angle === undefined) ? 30 : cfg.angle;     // 头部最大角度
+    var mouthGain = (cfg.mouth === undefined) ? 1.0 : cfg.mouth;   // 张嘴幅度倍率
+    var smooth = window.AsterFaceMap ? AsterFaceMap.smoother(smoothA) : function (k, v) { return v; };
+
+    var params = {};
+    var lastVideoTime = -1;
+    var landmarker = null, video = null, running = false, stream = null;
+    var hooked = false;
+    var lastDetect = 0;
+
+    function cleanup() {
+      running = false;
+      try { if (stream) { stream.getTracks().forEach(function (t) { t.stop(); }); stream = null; } } catch (e) { }
+      try { if (video) { video.pause(); video.srcObject = null; video.remove(); video = null; } } catch (e) { }
+      try { if (landmarker) { landmarker.close(); landmarker = null; } } catch (e) { }
+      /**
+       * 恢复 pixi 自己更新。
+       *
+       * hookModel 里把 model.autoUpdate 设成 false 交给 drive() 驱动，
+       * 一旦追踪停止（切模型 / 关权限 / 页面隐藏），drive() 就不再跑，
+       * 模型会僵在最后一帧不动。这里必须交还给 ticker。
+       */
+      try { model.autoUpdate = true; } catch (e) { }
+    }
+    window.addEventListener("pagehide", cleanup);
+    window.addEventListener("beforeunload", cleanup);
+    window._faceCleanup = cleanup;
+
+    function ensureVideo() {
+      if (video) return video;
+      video = document.createElement("video");
+      video.autoplay = true;
+      video.muted = true;
+      video.playsInline = true;
+      video.style.display = "none";
+      document.body.appendChild(video);
+      return video;
+    }
+
+    function fail(msg) {
+      dbg("faceTrack: " + msg);
+      if (window.AsterNative) { try { AsterNative.onFaceTrack("err:" + msg); } catch (e) { } }
+    }
+
+    /**
+     * 接管模型更新循环。
+     *
+     * Cubism4InternalModel.update() 内部最后会 coreModel.loadParameters()，
+     * 把参数恢复成动作开始时的快照，所以在 update 之前/之中的任何写入都会被冲掉。
+     *
+     * 可靠做法：
+     *   1) 关掉 pixi 的 autoUpdate，自己用 rAF 驱动
+     *   2) 先 im.update()（跑动作/物理/眨眼）
+     *   3) 再写我们的参数
+     *   4) 再 coreModel.update() 让参数生效
+     *
+     * 同时关掉内建 eyeBlink，避免它和我们的眨眼打架。
+     */
+    function hookModel() {
+      if (hooked) return;
+      var im = model.internalModel;
+      if (!im) return;
+      var cm = im.coreModel;
+      if (!cm) return;
+
+      /**
+       * 接管更新循环。
+       *
+       * PIXI 的 ticker（autoStart:true）本来每帧调 model.update()。
+       * 这里关掉 model.autoUpdate，改由下面的 drive() 手动驱动，
+       * 否则两套循环同时更新：动作/物理被推进两次，速度翻倍且抖动。
+       */
+      try { model.autoUpdate = false; } catch (e) { }
+      /**
+       * 眨眼策略：
+       *   模型自带 EyeBlink 分组（Hiyori/Mao）→ 保留内建眨眼，更自然
+       *   没有该分组（Miku，Ids 为空）→ 才由人脸数据接管
+       *
+       * 之前无条件 eyeBlink = null，导致 Hiyori/Mao 在关摄像头时
+       * 完全不眨眼（因为我们的驱动循环只在 faceTrack 时启动）。
+       */
+      var hasBlinkGroup = false;
+      try {
+        var gs = im.settings && im.settings.groups;
+        if (gs) {
+          for (var gi = 0; gi < gs.length; gi++) {
+            if (gs[gi].Name === "EyeBlink" && gs[gi].Ids && gs[gi].Ids.length) {
+              hasBlinkGroup = true; break;
+            }
+          }
+        }
+      } catch (e) { }
+      if (!hasBlinkGroup) { try { im.eyeBlink = null; } catch (e) { } }
+      dbg("faceTrack eyeBlink builtin=" + hasBlinkGroup);
+
+      /**
+       * 建立「模型实际拥有的参数」白名单。
+       *
+       * 之前每个参数都 try/catch 写一次，模型没有的参数每帧抛异常，
+       * 在 Kirin 990 上 60fps × 十几个异常开销很可观。
+       *
+       * 注意：hookModel 执行时 params 还是空的（由 detectLoop 填充），
+       * 所以不能遍历 params 来探测，必须直接从 coreModel 取参数表。
+       */
+      var validParams = null;
+      try {
+        var pm = cm._model && cm._model.parameters;
+        if (pm && pm.ids) {
+          validParams = {};
+          for (var pi = 0; pi < pm.ids.length; pi++) validParams[pm.ids[pi]] = true;
+          dbg("faceTrack model params=" + pm.ids.length);
+        }
+      } catch (e) { }
+
+      var last = performance.now();
+      function drive() {
+        if (!running) return;
+        var now = performance.now();
+        var dt = Math.min((now - last) / 1000, 0.1);
+        last = now;
+        try {
+          im.update(dt, now);
+          for (var k in params) {
+            // 白名单里没有的参数直接跳过，避免每帧抛异常
+            if (validParams && !validParams[k]) continue;
+            try {
+              cm.setParameterValueById(k, params[k]);
+            } catch (e) {
+              if (validParams) validParams[k] = false;   // 记下来，下次不再试
+            }
+          }
+          cm.update();
+        } catch (e) { }
+        requestAnimationFrame(drive);
+      }
+      requestAnimationFrame(drive);
+
+      hooked = true;
+      dbg("faceTrack driving model updates");
+    }
+
+    /**
+     * 人脸检测节流。
+     *
+     * 原来每帧都跑 detectForVideo，Kirin 990 上稳定 25~30fps 检测，
+     * 功耗很高、手机发烫。人脸动作本来也不需要 60Hz，
+     * 限制到 ~20fps 视觉上几乎无差别，功耗降一半以上。
+     */
+    var DETECT_INTERVAL = 50;   // ms，约 20fps
+
+    function detectLoop() {
+      if (!running) return;
+      try {
+        var nowMs = performance.now();
+        if (video && video.readyState >= 2 && landmarker
+            && nowMs - lastDetect >= DETECT_INTERVAL) {
+          if (video.currentTime !== lastVideoTime) {
+            lastVideoTime = video.currentTime;
+            lastDetect = nowMs;
+            var res = landmarker.detectForVideo(video, performance.now());
+            if (res && res.faceBlendshapes && res.faceBlendshapes.length) {
+              var cats = res.faceBlendshapes[0].categories;
+              var raw = {};
+              AsterFaceMap.applyBlendshapes(cats, raw, { angle: angleMax, mouth: mouthGain });
+              for (var k in raw) params[k] = smooth(k, raw[k] * gain);
+              if (!window.__faceSeen) {
+                window.__faceSeen = true;
+                dbg("face detected");
+                if (window.AsterNative) { try { AsterNative.onFaceTrack("detected"); } catch (e) { } }
+              }
+              // 诊断：每 2 秒输出一次关键值，便于确认眨眼/张嘴是否被检测到
+              var now2 = Date.now();
+              if (!window.__faceDbgAt || now2 - window.__faceDbgAt > 2000) {
+                window.__faceDbgAt = now2;
+                var g = function (n) {
+                  for (var ci = 0; ci < cats.length; ci++) if (cats[ci].categoryName === n) return cats[ci].score;
+                  return -1;
+                };
+                var cm0 = model.internalModel && model.internalModel.coreModel;
+                var read = function (pid) {
+                  try { return cm0 ? +cm0.getParameterValueById(pid).toFixed(2) : null; } catch (e) { return null; }
+                };
+                dbg("dbg blinkL=" + g("eyeBlinkLeft").toFixed(2)
+                    + " blinkR=" + g("eyeBlinkRight").toFixed(2)
+                    + " jaw=" + g("jawOpen").toFixed(2)
+                    + " | ParamEyeLOpen=" + read("ParamEyeLOpen")
+                    + " ParamMouthOpenY=" + read("ParamMouthOpenY"));
+              }
+            }
+          }
+        }
+      } catch (e) { }
+      requestAnimationFrame(detectLoop);
+    }
+
+    /**
+     * 加载人脸模型（带重试）。
+     *
+     * 快速切换模型时，旧页面正在 import，新页面一 load 旧页面就被销毁，
+     * import 会被中断并抛 "Failed to fetch"。
+     * 这不是真错误，重试即可；页面已销毁时直接静默退出。
+     */
+    var unloading = false;
+    window.addEventListener("pagehide", function () { unloading = true; });
+    window.addEventListener("beforeunload", function () { unloading = true; });
+
+    function importWithRetry(url, tries) {
+      tries = tries || 0;
+      return import(url).catch(function (e) {
+        if (unloading || tries >= 2) throw e;
+        return new Promise(function (r) { setTimeout(r, 400); })
+            .then(function () { return importWithRetry(url, tries + 1); });
+      });
+    }
+
+    (async function () {
+      try {
+        var mod = await importWithRetry(new URL("face/vision_bundle.mjs", document.baseURI).href);
+        if (unloading) return;
+        var fileset = await mod.FilesetResolver.forVisionTasks(new URL("face/", document.baseURI).href.replace(/\/$/, ""));
+        if (unloading) return;
+        landmarker = await mod.FaceLandmarker.createFromOptions(fileset, {
+          baseOptions: { modelAssetPath: new URL("face/face_landmarker.task", document.baseURI).href, delegate: "GPU" },
+          outputFaceBlendshapes: true,
+          runningMode: "VIDEO",
+          numFaces: 1
+        });
+
+        var v = ensureVideo();
+        stream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: "user", width: 320, height: 240 }, audio: false
+        });
+        v.srcObject = stream;
+        await v.play();
+        hookModel();
+        running = true;
+        dbg("faceTrack running smooth=" + smoothA + " gain=" + gain + " angle=" + angleMax);
+        if (window.AsterNative) { try { AsterNative.onFaceTrack("ok"); } catch (e) { } }
+        requestAnimationFrame(detectLoop);
+      } catch (e) {
+        // 页面正在切换时中断是正常现象，不报错污染日志
+        if (unloading) { dbg("faceTrack: page unloading, skip"); return; }
+        fail(String(e && e.message ? e.message : e));
+      }
+    })();
+  }
+
+  function loadModel() {
+  // 预先用普通 Image 把纹理解码成 canvas，再手动建 PIXI 纹理，
+  // 绕开 pixi 默认的 crossOrigin 图片加载（HarmonyOS WebView 会拒绝）。
+  var preTextures = null;
+  try {
+    var texKeys = settings.textures || [];
+    preTextures = [];
+    for (var ti = 0; ti < texKeys.length; ti++) {
+      var url = settings.resolveURL(texKeys[ti]);
+      dbg("texture[" + ti + "] " + String(url).slice(0, 48) + " len=" + String(url).length);
+    }
+  } catch (e) { dbg("texture probe err: " + e); }
+
+  // 让 pixi 从我们准备好的 canvas 取纹理，而不是再去加载图片
+  var origResolve = settings.resolveURL.bind(settings);
+  settings.resolveURL = function(p) {
+    var key = p;
+    while (key.indexOf("./") === 0) key = key.substring(2);
+    if (preloaded[key]) return preloaded[key];     // 直接给 canvas
+    var k2 = null;
+    for (var kk in preloaded) {
+      if (kk === key || kk.endsWith("/" + key) || key.endsWith("/" + kk)) { k2 = kk; break; }
+    }
+    if (k2) return preloaded[k2];
+    return origResolve(p);
+  };
+
+  PIXI.live2d.Live2DModel.from(settings, { autoInteract: false }).then(function(model){
+    try {
+      var mw = model.width, mh = model.height;
+      // 自适应：把模型完整装进窗口（Live2D 的 width/height 是画布尺寸，
+      // 不同模型差别很大，固定比例会超出窗口）
+      // 底部同样让开系统导航条（与 Spine 的 padBottom 保持一致）
+      var padBottom = (typeof CFG.padBottom === "number") ? CFG.padBottom : 0.16;
+      var padTop = 0.02;
+      var availH = H * (1 - padTop - padBottom);
+      var fitS = Math.min(W * 0.94 / Math.max(mw, 1), availH / Math.max(mh, 1));
+      var s = fitS;
+
+      /**
+       * 纹理质量：模型通常被缩小 3~5 倍显示（2048 纹理压到 500px 窗口），
+       * 只用双线性过滤会明显锯齿/闪烁。开 mipmap + 各向异性过滤后
+       * 缩小采样会平滑很多。
+       */
+      try {
+        var texList = model.textures || [];
+        var nTex = 0;
+        for (var ti2 = 0; ti2 < texList.length; ti2++) {
+          var bt = texList[ti2] && texList[ti2].baseTexture;
+          if (!bt) continue;
+          bt.mipmap = PIXI.MIPMAP_MODES && PIXI.MIPMAP_MODES.ON !== undefined
+              ? PIXI.MIPMAP_MODES.ON : true;
+          bt.anisotropicLevel = 4;
+          bt.update();
+          nTex++;
+        }
+        dbg("textures mipmap=" + nTex + " scale=" + s.toFixed(3));
+      } catch (e) { dbg("tex quality err: " + e); }
+
+      model.scale.set(s);
+      model.anchor.set(0.5, 1.0);            // 底部对齐，便于精确定位脚底
+      model.x = W / 2;
+      model.y = H * (1 - padBottom);         // 脚底落在 padBottom 之上
+      app.stage.addChild(model);
+
+      // 动作分组：优先 Idle，其次 TapBody / Tap / FlickHead
+      var defs = settings.motions || {};
+      var idleGroup = defs.Idle ? "Idle" : (defs.idle ? "idle" : null);
+      var tapGroups = [];
+      ["TapBody", "Tap", "FlickHead", "TapHead"].forEach(function (g) {
+        if (defs[g] && defs[g].length) tapGroups.push(g);
+      });
+      if (!tapGroups.length && idleGroup) tapGroups.push(idleGroup);
+
+      function playGroup(g, idx){
+        try {
+          return model.motion(g, idx);
+        } catch (e) { return Promise.resolve(false); }
+      }
+      if (idleGroup) playGroup(idleGroup);
+
+      /**
+       * 点击反馈：
+       *   1) 随机挑一个点击动作组（TapBody 里通常有多个，之前总是第一个）
+       *   2) 动作播完由 motionFinish 回调切回 Idle，不再用固定 1.8s 定时
+       *
+       * 之前固定 setTimeout 1800ms，动作短了会卡住、长了会被打断。
+       */
+      var tapBusy = false;
+      window._onTap = function(){
+        if (tapBusy) return;
+        tapBusy = true;
+        setSt("A");
+        var g = tapGroups[Math.floor(Math.random() * tapGroups.length)];
+        var n = (defs[g] || []).length;
+        var idx = n > 1 ? Math.floor(Math.random() * n) : 0;
+        var p = playGroup(g, idx);
+        var done = function () {
+          if (!tapBusy) return;
+          tapBusy = false;
+          setSt("I");
+          if (idleGroup) playGroup(idleGroup);
+        };
+        // 优先等动作真的播完；没有回调时兜底
+        if (p && typeof p.then === "function") {
+          p.then(function (ok) { if (ok === false) done(); }).catch(done);
+        }
+        setTimeout(done, 6000);   // 兜底，防止某些模型不回调
+      };
+
+      /**
+       * 表情：Mao 有 8 个 exp_01..08，其他模型没有。
+       * 说话/情绪变化时切一个，增加生动感。
+       */
+      /**
+       * 表情列表。
+       *
+       * Cubism4ModelSettings 构造时已经把 FileReferences.Expressions
+       * 解析到 settings.expressions（数组，元素含 Name/File），
+       * 不需要再去翻原始 json。
+       */
+      var exprList = [];
+      try {
+        var ex = settings.expressions || [];
+        for (var ei = 0; ei < ex.length; ei++) {
+          if (ex[ei] && ex[ei].Name) exprList.push(ex[ei].Name);
+        }
+      } catch (e) { }
+      if (exprList.length) {
+        dbg("expressions: " + exprList.length + " -> " + exprList.join(","));
+        var exprTimer = setInterval(function () {
+          try {
+            if (tapBusy) return;
+            var name = exprList[Math.floor(Math.random() * exprList.length)];
+            model.expression(name);
+          } catch (e) { }
+        }, 15000);
+        window.addEventListener("pagehide", function () { clearInterval(exprTimer); });
+      }
+      window._stopWalk = function(){ };
+      window._startWalk = function(){ };
+      window._onEdge = function(){ };
+      window._setDir = function(d){ try { model.scale.x = Math.abs(model.scale.x) * (d < 0 ? -1 : 1); } catch(e){} };
+      window._getDir = function(){ try { return model.scale.x < 0 ? -1 : 1; } catch(e){ return 1; } };
+
+      // ---- 摄像头人脸追踪（可选）----
+      if (CFG.faceTrack) {
+        try { startFaceTrack(model); } catch (e) { dbg("faceTrack start err: " + e); }
+      }
+
+      /**
+       * 轻微摇摆。
+       *
+       * 注意：不要用 model.rotation —— 它会绕 anchor 旋转，
+       * anchor 在脚底(0.5,1.0)，旋转会让脚底左右甩动，看着像脚在滑。
+       *
+       * 改用 skew.x（水平错切），视觉上是「上半身轻轻晃」，
+       * 脚底位置完全不动，更符合立绘的自然感。
+       */
+      var t0 = Date.now();
+      var baseSkewX = model.skew.x;
+
+      window._spineRender = function(dt){
+        var t = (Date.now() - t0) / 1000;
+        // 双频叠加，避免机械的单一正弦
+        var v = Math.sin(t * 0.7) * 0.010 + Math.sin(t * 1.9) * 0.003;
+        model.skew.x = baseSkewX + v;
+      };
+
+      setSt("I");
+      ready();
+    } catch (e) { fail("model: " + e); }
+  }).catch(function(e){
+    var m = e && e.message ? e.message : String(e);
+    dbg("load failed: " + m + " | event=" + (e && e.event ? (e.event.type||'') : ''));
+    fail("load: " + m);
+  });
+  }   // end loadModel
+  }   // end startWithSettings
+}
+
+/* -------------------------------------------------------------------- 公共 */
+function capture(){
+  try {
+    if (isLive2D) {
+      if (!window.__app) return "";
+      var app = window.__app;
+      var canvas = app.renderer.extract.canvas(app.stage);
+      return canvas.toDataURL("image/png");
+    }
+    return c.toDataURL("image/png");
+  } catch (e) { return ""; }
+}
+window.__capture = capture;
+var _started = false;
+function ready(){
+  if (CFG.capture) {
+    // 预览截图模式：等模型稳定后截一张图
+    setTimeout(function(){
+      var tries = 0;
+      var timer = setInterval(function(){
+        tries++;
+        try {
+          var dataUrl = capture();
+          if (dataUrl && dataUrl.length > 2000) {
+            clearInterval(timer);
+            if (window.AsterNative) AsterNative.onPreview(dataUrl);
+          } else if (tries > 40) {
+            clearInterval(timer);
+            if (window.AsterNative) AsterNative.onPreview("");
+          }
+        } catch (e) {
+          if (tries > 40) { clearInterval(timer); if (window.AsterNative) AsterNative.onPreview(""); }
+        }
+      }, 150);
+    }, 700);
+  }
+  if (_started) return;
+  _started = true;
+  window.__petReady = true;
+  if (window.AsterNative) { try { AsterNative.onReady(); } catch(e) {} }
+  var last = Date.now();
+  (function loop(){
+    requestAnimationFrame(loop);
+    var now = Date.now();
+    var dt = Math.min(now - last, 100) / 1000;
+    last = now;
+    try { if (window._spineRender) window._spineRender(dt); } catch (e) { }
+    if (window.__onFrame) window.__onFrame();
+  })();
+}
+
+if (isLive2D) bootLive2D(); else bootSpine();
+})();
+</script></body></html>

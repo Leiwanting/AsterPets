@@ -1,0 +1,271 @@
+package com.laevatain.aster;
+
+import android.content.Context;
+import android.util.Log;
+
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.FileOutputStream;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+
+/**
+ * 模型仓库：内置模型（assets）+ 用户导入模型（files/models）。
+ * 导入模型的元数据记录在 files/models/index.json。
+ */
+public final class ModelStore {
+
+    private static final String TAG = "AsterModelStore";
+    private static final String INDEX = "index.json";
+
+    /** 内置模型：维什戴尔全部 5 套 + 一个 Live2D 示例 */
+    public static final List<Model> BUILTIN;
+
+    static {
+        List<Model> l = new ArrayList<Model>();
+        l.add(new Model("Wisadel/1", Model.KIND_SPINE, Model.SRC_ASSET, "维什戴尔", "默认服装",
+                "models/Wisadel/1", "models/previews/Wisadel_1.png"));
+        l.add(new Model("Wisadel/2", Model.KIND_SPINE, Model.SRC_ASSET, "维什戴尔", "忒斯特收藏/XV",
+                "models/Wisadel/2", "models/previews/Wisadel_2.png"));
+        l.add(new Model("Wisadel/3", Model.KIND_SPINE, Model.SRC_ASSET, "维什戴尔", "成就之星/IX",
+                "models/Wisadel/3", "models/previews/Wisadel_3.png"));
+        l.add(new Model("Wisadel/4", Model.KIND_SPINE, Model.SRC_ASSET, "维什戴尔", "动态立绘",
+                "models/Wisadel/4", "models/previews/Wisadel_4.png"));
+        l.add(new Model("Wisadel/5", Model.KIND_SPINE, Model.SRC_ASSET, "维什戴尔", "动态立绘 · 忒斯特收藏/XV",
+                "models/Wisadel/5", "models/previews/Wisadel_5.png"));
+        l.add(new Model("Hiyori/1", Model.KIND_LIVE2D, Model.SRC_ASSET, "Hiyori", "Live2D 示例",
+                "models/Hiyori/1", "models/previews/Hiyori_1.png"));
+        l.add(new Model("Miku/1", Model.KIND_LIVE2D, Model.SRC_ASSET, "初音未来", "Live2D",
+                "models/Miku/1", "models/previews/Miku_1.png"));
+        l.add(new Model("Mao/1", Model.KIND_LIVE2D, Model.SRC_ASSET, "Mao", "Live2D 猫娘",
+                "models/Mao/1", "models/previews/Mao_1.png"));
+        BUILTIN = Collections.unmodifiableList(l);
+    }
+
+    public static final String DEFAULT_ID = "Wisadel/1";
+
+    public static File modelsDir(Context c) {
+        File f = new File(c.getApplicationContext().getFilesDir(), "models");
+        if (!f.exists()) f.mkdirs();
+        return f;
+    }
+
+    public static File previewsDir(Context c) {
+        File f = new File(c.getApplicationContext().getFilesDir(), "previews");
+        if (!f.exists()) f.mkdirs();
+        return f;
+    }
+
+    private static File indexFile(Context c) { return new File(modelsDir(c), INDEX); }
+
+    /**
+     * 取模型实际可用的预览图路径：
+     * 内置模型优先用 assets 里的，其次用 files/previews 下同名文件（由 PreviewService 生成）。
+     */
+    public static String previewFor(Context c, Model m) {
+        if (!m.isAsset()) return m.preview;
+        if (m.preview != null) {
+            try {
+                InputStream in = c.getAssets().open(m.preview);
+                in.close();
+                return m.preview;
+            } catch (Throwable t) { }
+        }
+        File f = new File(previewsDir(c), sanitize(m.id) + ".png");
+        return f.exists() ? f.getAbsolutePath() : null;
+    }
+
+    /** 内置 + 已导入 */
+    public static List<Model> all(Context c) {
+        List<Model> l = new ArrayList<Model>(BUILTIN);
+        l.addAll(imported(c));
+        return l;
+    }
+
+    public static List<Model> imported(Context c) {
+        List<Model> out = new ArrayList<Model>();
+        File idx = indexFile(c);
+        if (!idx.exists()) return out;
+        try {
+            String text = readText(idx);
+            JSONArray arr = new JSONArray(text);
+            for (int i = 0; i < arr.length(); i++) {
+                JSONObject o = arr.getJSONObject(i);
+                String id = o.optString("id");
+                File dir = new File(o.optString("dir"));
+                if (id.length() == 0 || !dir.isDirectory()) continue;   // 目录被删了就跳过
+                String prev = o.optString("preview", "");
+                File pf = prev.length() == 0 ? null : new File(prev);
+                out.add(new Model(id, o.optInt("kind", Model.KIND_SPINE), Model.SRC_FILE,
+                        o.optString("name", id), o.optString("skin", ""),
+                        dir.getAbsolutePath(), pf != null && pf.exists() ? pf.getAbsolutePath() : null));
+            }
+        } catch (Throwable t) { Log.w(TAG, "read index failed", t); }
+        return out;
+    }
+
+    public static Model find(Context c, String id) {
+        for (Model m : all(c)) if (m.id.equals(id)) return m;
+        for (Model m : BUILTIN) if (m.id.equals(DEFAULT_ID)) return m;
+        return BUILTIN.get(0);
+    }
+
+    public static boolean exists(Context c, String id) {
+        for (Model m : all(c)) if (m.id.equals(id)) return true;
+        return false;
+    }
+
+    // ------------------------------------------------------------------ write
+
+    /** 把一个已解压好的模型目录登记为导入模型；返回登记后的 Model。 */
+    public static Model register(Context c, File modelDir, int kind, String name, String skin) throws Exception {
+        String base = sanitize(modelDir.getName());
+        if (base.length() == 0) base = kind == Model.KIND_LIVE2D ? "Live2D" : "Spine";
+        String id = "user/" + base;
+        int n = 2;
+        while (exists(c, id) || new File(modelsDir(c), base).exists()) {
+            id = "user/" + base + "-" + n;
+            n++;
+        }
+        File dest = new File(modelsDir(c), id.substring("user/".length()));
+        if (!moveDir(modelDir, dest)) throw new Exception("无法写入模型目录");
+        Model m = new Model(id, kind, Model.SRC_FILE, name, skin, dest.getAbsolutePath(), null);
+        saveEntry(c, m);
+        return m;
+    }
+
+    public static void updatePreview(Context c, String id, File preview) {
+        List<Model> list = imported(c);
+        for (Model m : list) {
+            if (!m.id.equals(id)) continue;
+            Model nm = new Model(m.id, m.kind, m.src, m.name, m.skin, m.dir,
+                    preview != null && preview.exists() ? preview.getAbsolutePath() : null);
+            replaceEntry(c, nm);
+            return;
+        }
+    }
+
+    public static void rename(Context c, String id, String name, String skin) {
+        for (Model m : imported(c)) {
+            if (!m.id.equals(id)) continue;
+            replaceEntry(c, new Model(m.id, m.kind, m.src, name, skin, m.dir, m.preview));
+            return;
+        }
+    }
+
+    public static void remove(Context c, String id) {
+        List<Model> list = imported(c);
+        List<Model> keep = new ArrayList<Model>();
+        for (Model m : list) {
+            if (m.id.equals(id)) {
+                deleteTree(new File(m.dir));
+                if (m.preview != null) { try { new File(m.preview).delete(); } catch (Throwable t) { } }
+            } else keep.add(m);
+        }
+        writeIndex(c, keep);
+    }
+
+    private static void saveEntry(Context c, Model m) {
+        List<Model> list = imported(c);
+        list.add(m);
+        writeIndex(c, list);
+    }
+
+    private static void replaceEntry(Context c, Model nm) {
+        List<Model> list = imported(c);
+        List<Model> out = new ArrayList<Model>();
+        for (Model m : list) out.add(m.id.equals(nm.id) ? nm : m);
+        writeIndex(c, out);
+    }
+
+    private static void writeIndex(Context c, List<Model> list) {
+        JSONArray arr = new JSONArray();
+        for (Model m : list) {
+            try {
+                JSONObject o = new JSONObject();
+                o.put("id", m.id);
+                o.put("kind", m.kind);
+                o.put("name", m.name);
+                o.put("skin", m.skin);
+                o.put("dir", m.dir);
+                o.put("preview", m.preview == null ? "" : m.preview);
+                arr.put(o);
+            } catch (Throwable t) { }
+        }
+        try {
+            FileOutputStream fo = new FileOutputStream(indexFile(c));
+            fo.write(arr.toString().getBytes("UTF-8"));
+            fo.close();
+        } catch (Throwable t) { Log.e(TAG, "write index failed", t); }
+    }
+
+    // ------------------------------------------------------------------ utils
+
+    public static String sanitize(String s) {
+        if (s == null) return "";
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < s.length() && sb.length() < 40; i++) {
+            char ch = s.charAt(i);
+            if ((ch >= 'a' && ch <= 'z') || (ch >= 'A' && ch <= 'Z') || (ch >= '0' && ch <= '9')
+                    || ch == '-' || ch == '_' || (ch >= 0x4e00 && ch <= 0x9fff)) sb.append(ch);
+            else if (ch == ' ' || ch == '.' || ch == '#') sb.append('_');
+        }
+        return sb.toString();
+    }
+
+    public static String readText(File f) throws Exception {
+        FileInputStream in = new FileInputStream(f);
+        java.io.ByteArrayOutputStream bo = new java.io.ByteArrayOutputStream();
+        byte[] buf = new byte[8192]; int n;
+        while ((n = in.read(buf)) > 0) bo.write(buf, 0, n);
+        in.close();
+        return new String(bo.toByteArray(), "UTF-8");
+    }
+
+    public static boolean moveDir(File src, File dst) {
+        if (dst.exists()) deleteTree(dst);
+        File parent = dst.getParentFile();
+        if (parent != null && !parent.exists()) parent.mkdirs();
+        if (src.renameTo(dst)) return true;
+        // 跨分区：复制后删除
+        try {
+            copyTree(src, dst);
+            deleteTree(src);
+            return true;
+        } catch (Throwable t) { return false; }
+    }
+
+    public static void copyTree(File src, File dst) throws Exception {
+        if (src.isDirectory()) {
+            if (!dst.exists()) dst.mkdirs();
+            File[] kids = src.listFiles();
+            if (kids == null) return;
+            for (File k : kids) copyTree(k, new File(dst, k.getName()));
+        } else {
+            File p = dst.getParentFile();
+            if (p != null && !p.exists()) p.mkdirs();
+            InputStream in = new FileInputStream(src);
+            OutputStream out = new FileOutputStream(dst);
+            byte[] buf = new byte[16384]; int n;
+            while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
+            in.close(); out.close();
+        }
+    }
+
+    public static void deleteTree(File f) {
+        if (f == null || !f.exists()) return;
+        if (f.isDirectory()) {
+            File[] kids = f.listFiles();
+            if (kids != null) for (File k : kids) deleteTree(k);
+        }
+        try { f.delete(); } catch (Throwable t) { }
+    }
+
+    private ModelStore() {}
+}
