@@ -73,6 +73,16 @@ public final class Prefs {
     public static void setPadBottom(Context c, float v) { sp(c).edit().putFloat("pad_bottom", clamp(v, 0f, 0.35f)).apply(); }
 
     /**
+     * 窗口是否随动作自动调整尺寸。
+     *
+     * 躺/坐等动作的包围盒比待机宽（如 Wisadel/1 的 Sleep 比 Idle 宽 15%），
+     * 窗口固定时模型只能在窗口内缩放，视觉上像「被挤住」。
+     * 开启后窗口会跟着动作变宽/变窄。
+     */
+    public static boolean getAutoResize(Context c) { return sp(c).getBoolean("auto_resize", false); }
+    public static void setAutoResize(Context c, boolean v) { sp(c).edit().putBoolean("auto_resize", v).apply(); }
+
+    /**
      * 宽幅动作（Special 等）是否自动缩小以完整显示。
      *
      * 背景：Wisadel/3 的 Special 宽 1020 单位，是 Idle(244) 的 4.17 倍。

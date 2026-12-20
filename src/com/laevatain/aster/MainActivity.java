@@ -552,6 +552,16 @@ public class MainActivity extends Activity {
         wideHint.setPadding(dp(4), 0, dp(4), dp(6));
         drawerContent.addView(wideHint);
 
+        addToggle("窗口随动作调整", Prefs.getAutoResize(this), new CompoundButton.OnCheckedChangeListener() {
+            @Override public void onCheckedChanged(CompoundButton b, boolean v) {
+                Prefs.setAutoResize(MainActivity.this, v);
+                if (PetService.isRunning()) sendService(PetService.ACTION_RELOAD);
+            }
+        });
+        TextView resizeHint = text("躺下、坐下等动作比待机宽。开启后窗口会跟着变宽，\n模型不会被挤在固定窗口里。关闭则窗口尺寸固定。", 11, 0xFF8A8F9C, false);
+        resizeHint.setPadding(dp(4), 0, dp(4), dp(6));
+        drawerContent.addView(resizeHint);
+
         addToggle("允许在桌面走动", Prefs.getWalk(this), new CompoundButton.OnCheckedChangeListener() {
             @Override public void onCheckedChanged(CompoundButton b, boolean v) {
                 Prefs.setWalk(MainActivity.this, v);

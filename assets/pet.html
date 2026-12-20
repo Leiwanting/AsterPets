@@ -462,6 +462,19 @@ function bootSpine(){
       }
       var f = fitFor(name);
       targetX = f.x; targetY = f.y; targetS = f.scale;
+
+      /**
+       * 窗口随动作调整尺寸。
+       *
+       * 躺/坐动作比待机宽（Wisadel/1 的 Sleep 宽 15%），
+       * 窗口固定时模型只能在窗口内缩小，看起来「被挤住」。
+       *
+       * 这里把动作的宽高比报给原生，由原生调整窗口。
+       * 只在开关打开时生效，避免频繁改窗口导致抖动。
+       */
+      if (CFG.autoResize && window.AsterNative && AsterNative.onNeedSize && f.bw && f.bh) {
+        try { AsterNative.onNeedSize(f.bw, f.bh); } catch (e) { }
+      }
     }
     function backToIdle(){ _wacc = 0; setSt("I"); play(bind.I, true); }
 
@@ -891,6 +904,14 @@ function bootLive2D(){
       });
     }
 
+    /**
+     * 延迟启动，避开模型切换的窗口期。
+     *
+     * 快速切模型时，旧页面正在加载 wasm，新页面一 load 旧页面就被销毁，
+     * 请求被中断 → "Failed to fetch"。
+     * 等 1.2 秒确认页面稳定后再开始加载。
+     */
+    function beginLoad() {
     (async function () {
       try {
         var mod = await importWithRetry(new URL("face/vision_bundle.mjs", document.baseURI).href);
@@ -921,6 +942,10 @@ function bootLive2D(){
         fail(String(e && e.message ? e.message : e));
       }
     })();
+    }
+
+    var startTimer = setTimeout(beginLoad, 1200);
+    window.addEventListener("pagehide", function () { clearTimeout(startTimer); });
   }
 
   function loadModel() {

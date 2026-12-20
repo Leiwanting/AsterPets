@@ -664,6 +664,42 @@ public class PetService extends Service {
          * 而且腿被切的问题已由 padBottom（底部留白）+ 原生扣除导航栏解决，
          * 这个兜底不再需要，只保留日志用于排查。
          */
+        /**
+         * 页面请求调整窗口尺寸（「窗口随动作调整」开关打开时）。
+         *
+         * 传入动作的骨架单位宽高，按当前窗口高度反推合适宽度。
+         * 加节流，避免每帧改窗口导致抖动。
+         */
+        private long lastResizeAt = 0;
+        @JavascriptInterface public void onNeedSize(final float bw, final float bh) {
+            if (!Prefs.getAutoResize(PetService.this)) return;
+            long now = System.currentTimeMillis();
+            if (now - lastResizeAt < 400) return;   // 节流
+            lastResizeAt = now;
+            ui.post(new Runnable() { @Override public void run() {
+                try {
+                    if (bw <= 0 || bh <= 0) return;
+                    // 保持当前高度，按动作宽高比算新宽度
+                    int targetW = Math.round(winH * (bw / bh));
+                    targetW = Math.max(dp(72), Math.min(screenW(), targetW));
+                    if (Math.abs(targetW - winW) < dp(12)) return;   // 变化太小不动
+                    winW = targetW;
+                    if (lp != null && webView != null) {
+                        lp.width = winW;
+                        try { wm.updateViewLayout(webView, lp); } catch (Throwable t) { }
+                    }
+                    if (hitLp != null && hitView != null) {
+                        int hw = Math.max(dp(36), Math.round(winW * hitRatio));
+                        int hh = Math.max(dp(36), Math.round(winH * hitRatio));
+                        hitLp.width = hw; hitLp.height = hh;
+                        try { wm.updateViewLayout(hitView, hitLp); } catch (Throwable t) { }
+                    }
+                    moveTo(posX, posY);
+                    LogCat.log(PetService.this, "SIZE", "auto-resize -> " + winW + "x" + winH);
+                } catch (Throwable t) { }
+            }});
+        }
+
         @JavascriptInterface public void onSize(final int w, final int h, final float dpr) {
             if (Math.abs(w - winW) > 2 || Math.abs(h - winH) > 2) {
                 LogCat.log(PetService.this, "SIZE",

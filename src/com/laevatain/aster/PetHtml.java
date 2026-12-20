@@ -57,6 +57,7 @@ public final class PetHtml {
             cfg.put("allowSpecial", !capture && Prefs.getSpecial(ctx));
             cfg.put("padBottom", (double) Prefs.getPadBottom(ctx));
             cfg.put("fitWide", Prefs.getFitWide(ctx));
+            cfg.put("autoResize", Prefs.getAutoResize(ctx));
             if (capture) cfg.put("capture", true);
             cfg.put("fillH", Prefs.getFillHeight(ctx));
             if (!capture && m.kind == Model.KIND_LIVE2D && Prefs.getFaceTrack(ctx)) {
@@ -241,6 +242,7 @@ public final class PetHtml {
             cfg.put("allowSpecial", !capture && Prefs.getSpecial(ctx));
             cfg.put("padBottom", (double) Prefs.getPadBottom(ctx));
             cfg.put("fitWide", Prefs.getFitWide(ctx));
+            cfg.put("autoResize", Prefs.getAutoResize(ctx));
             if (capture) cfg.put("capture", true);
             if (!capture && m.kind == Model.KIND_LIVE2D && Prefs.getFaceTrack(ctx)) {
                 cfg.put("faceTrack", true);

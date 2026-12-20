@@ -45,6 +45,23 @@ public final class ModelStore {
                 "models/Miku/1", "models/previews/Miku_1.png"));
         l.add(new Model("Mao/1", Model.KIND_LIVE2D, Model.SRC_ASSET, "Mao", "Live2D 猫娘",
                 "models/Mao/1", "models/previews/Mao_1.png"));
+
+        // ---- 其他干员（Spine）----
+        l.add(new Model("Amiya/1", Model.KIND_SPINE, Model.SRC_ASSET, "阿米娅", "默认服装",
+                "models/Amiya/1", "models/previews/Amiya_1.png"));
+        l.add(new Model("Amiya/2", Model.KIND_SPINE, Model.SRC_ASSET, "阿米娅", "见习联结者",
+                "models/Amiya/2", "models/previews/Amiya_2.png"));
+        l.add(new Model("Chen/1", Model.KIND_SPINE, Model.SRC_ASSET, "陈", "默认服装",
+                "models/Chen/1", "models/previews/Chen_1.png"));
+        l.add(new Model("Kalts/1", Model.KIND_SPINE, Model.SRC_ASSET, "凯尔希", "默认服装",
+                "models/Kalts/1", "models/previews/Kalts_1.png"));
+        l.add(new Model("Ptilopsis/1", Model.KIND_SPINE, Model.SRC_ASSET, "白面鸮", "默认服装",
+                "models/Ptilopsis/1", "models/previews/Ptilopsis_1.png"));
+        l.add(new Model("Ptilopsis/2", Model.KIND_SPINE, Model.SRC_ASSET, "白面鸮", "见习联结者",
+                "models/Ptilopsis/2", "models/previews/Ptilopsis_2.png"));
+        l.add(new Model("Ptilopsis/3", Model.KIND_SPINE, Model.SRC_ASSET, "白面鸮", "幽静",
+                "models/Ptilopsis/3", "models/previews/Ptilopsis_3.png"));
+
         BUILTIN = Collections.unmodifiableList(l);
     }
 
