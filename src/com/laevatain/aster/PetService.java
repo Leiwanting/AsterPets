@@ -39,6 +39,15 @@ import java.io.InputStream;
  */
 public class PetService extends Service {
 
+    /**
+     * Service 的字符串（通知标题等）也要跟随 App 语言。
+     * Service 没有 attachBaseContext 的等价入口，这里覆盖 getBaseContext 的时机
+     * 用 attachBaseContext —— 它在 Service 上同样可用。
+     */
+    @Override protected void attachBaseContext(Context newBase) {
+        super.attachBaseContext(Lang.wrap(newBase));
+    }
+
     public static final String ACTION_START = "com.laevatain.aster.action.START";
     public static final String ACTION_STOP = "com.laevatain.aster.action.STOP";
     public static final String ACTION_RELOAD = "com.laevatain.aster.action.RELOAD";
@@ -118,6 +127,46 @@ public class PetService extends Service {
      */
     private BroadcastReceiver screenReceiver;
 
+    /** 定时隐藏的分钟级检查 */
+    private final Runnable sleepCheck = new Runnable() {
+        @Override public void run() {
+            if (!running) return;
+            applySleepTimer();
+            ui.postDelayed(this, 60000L);     // 每分钟查一次，够用且几乎不耗电
+        }
+    };
+
+    /**
+     * 按「定时隐藏」设置显示/隐藏桌宠。
+     *
+     * <p>时间区间支持跨零点，例如 23:00 → 07:00：
+     * start &gt; end 时判断条件变成 {@code now >= start || now < end}。
+     */
+    private void applySleepTimer() {
+        boolean shouldShow = true;
+        if (Prefs.getSleepTimer(this)) {
+            int start = Prefs.getSleepStart(this), end = Prefs.getSleepEnd(this);
+            if (start != end) {
+                java.util.Calendar cal = java.util.Calendar.getInstance();
+                int now = cal.get(java.util.Calendar.HOUR_OF_DAY) * 60
+                        + cal.get(java.util.Calendar.MINUTE);
+                boolean inRange = start < end
+                        ? (now >= start && now < end)
+                        : (now >= start || now < end);
+                shouldShow = !inRange;
+            }
+        }
+        try {
+            if (webView != null) {
+                int want = shouldShow ? View.VISIBLE : View.GONE;
+                if (webView.getVisibility() != want) {
+                    webView.setVisibility(want);
+                    LogCat.log(this, "PET", shouldShow ? "sleep timer: show" : "sleep timer: hide");
+                }
+            }
+        } catch (Throwable t) { }
+    }
+
     private void registerScreenReceiver() {
         try {
             screenReceiver = new BroadcastReceiver() {
@@ -163,6 +212,12 @@ public class PetService extends Service {
         registerScreenReceiver();
     }
 
+    /** 启动定时隐藏检查（由 startPet 调用，running 已置 true） */
+    private void startSleepCheck() {
+        ui.removeCallbacks(sleepCheck);
+        ui.post(sleepCheck);
+    }
+
     @Override public int onStartCommand(Intent intent, int flags, int startId) {
         String action = intent == null ? null : intent.getAction();
         if (ACTION_STOP.equals(action)) {
@@ -194,6 +249,7 @@ public class PetService extends Service {
     @Override public void onDestroy() {
         try { if (screenReceiver != null) unregisterReceiver(screenReceiver); } catch (Throwable t) { }
         screenReceiver = null;
+        ui.removeCallbacks(sleepCheck);
         stopEverything();
         super.onDestroy();
     }
@@ -208,10 +264,11 @@ public class PetService extends Service {
             buildWindow();
             running = true; sRunning = true;
             loadPage();
+            startSleepCheck();
         } catch (Throwable t) {
             Log.e(TAG, "startPet failed", t);
             running = false;
-            ToastUtil.show(this, "启动桌宠失败: " + t.getMessage());
+            ToastUtil.show(this, getString(R.string.err_start_pet, String.valueOf(t.getMessage())));
             stopSelf();
         }
     }
@@ -548,7 +605,7 @@ public class PetService extends Service {
             ui.post(new Runnable() { @Override public void run() {
                 if (webView == null) return;
                 if (gen != loadGen) return;      // 期间又切了模型，丢弃这次结果
-                if (page == null) { ToastUtil.show(PetService.this, "模型文件读取失败"); return; }
+                if (page == null) { ToastUtil.show(PetService.this, getString(R.string.err_model_read)); return; }
                 // 页面目录 = 本次构建目录；资源通过 PetWebClient 以 https 同源提供
                 currentRoot = page.getParentFile();
                 PetHtml.setActiveDir(currentRoot);   // 告诉清理逻辑别删这个目录
@@ -713,7 +770,7 @@ public class PetService extends Service {
         @JavascriptInterface public void onError(final String e) {
             LogCat.log(PetService.this, "ERR", e);
             ui.post(new Runnable() { @Override public void run() {
-                ToastUtil.show(PetService.this, "渲染出错: " + e);
+                ToastUtil.show(PetService.this, getString(R.string.err_render, e));
             }});
         }
     }
@@ -736,9 +793,9 @@ public class PetService extends Service {
             try {
                 NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
                 if (nm != null && nm.getNotificationChannel(CHANNEL_ID) == null) {
-                    NotificationChannel ch = new NotificationChannel(CHANNEL_ID, "桌宠运行中", NotificationManager.IMPORTANCE_LOW);
+                    NotificationChannel ch = new NotificationChannel(CHANNEL_ID, getString(R.string.notif_channel), NotificationManager.IMPORTANCE_LOW);
                     ch.setShowBadge(false);
-                    ch.setDescription("保持桌宠在桌面上显示");
+                    ch.setDescription(getString(R.string.notif_channel_desc));
                     nm.createNotificationChannel(ch);
                 }
             } catch (Throwable t) { }
@@ -753,13 +810,13 @@ public class PetService extends Service {
         if (Build.VERSION.SDK_INT >= 26) b = new Notification.Builder(this, CHANNEL_ID);
         else b = new Notification.Builder(this);
         b.setSmallIcon(android.R.drawable.ic_menu_compass)
-         .setContentTitle("Aster桌宠运行中")
-         .setContentText("点按可关闭桌宠")
+         .setContentTitle(getString(R.string.notif_title))
+         .setContentText(getString(R.string.notif_text))
          .setOngoing(true);
         if (Build.VERSION.SDK_INT >= 23) {
             try {
                 b.addAction(new Notification.Action.Builder(
-                        android.R.drawable.ic_menu_close_clear_cancel, "关闭桌宠", pi).build());
+                        android.R.drawable.ic_menu_close_clear_cancel, getString(R.string.notif_stop), pi).build());
             } catch (Throwable t) { }
         }
         try {

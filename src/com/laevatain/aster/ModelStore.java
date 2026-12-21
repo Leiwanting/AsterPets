@@ -29,37 +29,53 @@ public final class ModelStore {
 
     static {
         List<Model> l = new ArrayList<Model>();
-        l.add(new Model("Wisadel/1", Model.KIND_SPINE, Model.SRC_ASSET, "维什戴尔", "默认服装",
+        // 名字与皮肤用资源 id，切语言后自动跟着变
+        l.add(new Model("Wisadel/1", Model.KIND_SPINE, Model.SRC_ASSET,
+                R.string.model_wisadel, R.string.skin_default,
                 "models/Wisadel/1", "models/previews/Wisadel_1.png"));
-        l.add(new Model("Wisadel/2", Model.KIND_SPINE, Model.SRC_ASSET, "维什戴尔", "忒斯特收藏/XV",
+        l.add(new Model("Wisadel/2", Model.KIND_SPINE, Model.SRC_ASSET,
+                R.string.model_wisadel, R.string.skin_wisadel_2,
                 "models/Wisadel/2", "models/previews/Wisadel_2.png"));
-        l.add(new Model("Wisadel/3", Model.KIND_SPINE, Model.SRC_ASSET, "维什戴尔", "成就之星/IX",
+        l.add(new Model("Wisadel/3", Model.KIND_SPINE, Model.SRC_ASSET,
+                R.string.model_wisadel, R.string.skin_wisadel_3,
                 "models/Wisadel/3", "models/previews/Wisadel_3.png"));
-        l.add(new Model("Wisadel/4", Model.KIND_SPINE, Model.SRC_ASSET, "维什戴尔", "动态立绘",
+        l.add(new Model("Wisadel/4", Model.KIND_SPINE, Model.SRC_ASSET,
+                R.string.model_wisadel, R.string.skin_wisadel_4,
                 "models/Wisadel/4", "models/previews/Wisadel_4.png"));
-        l.add(new Model("Wisadel/5", Model.KIND_SPINE, Model.SRC_ASSET, "维什戴尔", "动态立绘 · 忒斯特收藏/XV",
+        l.add(new Model("Wisadel/5", Model.KIND_SPINE, Model.SRC_ASSET,
+                R.string.model_wisadel, R.string.skin_wisadel_5,
                 "models/Wisadel/5", "models/previews/Wisadel_5.png"));
-        l.add(new Model("Hiyori/1", Model.KIND_LIVE2D, Model.SRC_ASSET, "Hiyori", "Live2D 示例",
+        l.add(new Model("Hiyori/1", Model.KIND_LIVE2D, Model.SRC_ASSET,
+                R.string.model_hiyori, R.string.skin_l2d_demo,
                 "models/Hiyori/1", "models/previews/Hiyori_1.png"));
-        l.add(new Model("Miku/1", Model.KIND_LIVE2D, Model.SRC_ASSET, "初音未来", "Live2D",
+        l.add(new Model("Miku/1", Model.KIND_LIVE2D, Model.SRC_ASSET,
+                R.string.model_miku, R.string.skin_l2d_demo,
                 "models/Miku/1", "models/previews/Miku_1.png"));
-        l.add(new Model("Mao/1", Model.KIND_LIVE2D, Model.SRC_ASSET, "Mao", "Live2D 猫娘",
+        l.add(new Model("Mao/1", Model.KIND_LIVE2D, Model.SRC_ASSET,
+                R.string.model_mao, R.string.skin_l2d_catgirl,
                 "models/Mao/1", "models/previews/Mao_1.png"));
 
         // ---- 其他干员（Spine）----
-        l.add(new Model("Amiya/1", Model.KIND_SPINE, Model.SRC_ASSET, "阿米娅", "默认服装",
+        l.add(new Model("Amiya/1", Model.KIND_SPINE, Model.SRC_ASSET,
+                R.string.model_amiya, R.string.skin_default,
                 "models/Amiya/1", "models/previews/Amiya_1.png"));
-        l.add(new Model("Amiya/2", Model.KIND_SPINE, Model.SRC_ASSET, "阿米娅", "见习联结者",
+        l.add(new Model("Amiya/2", Model.KIND_SPINE, Model.SRC_ASSET,
+                R.string.model_amiya, R.string.skin_amiya_2,
                 "models/Amiya/2", "models/previews/Amiya_2.png"));
-        l.add(new Model("Chen/1", Model.KIND_SPINE, Model.SRC_ASSET, "陈", "默认服装",
+        l.add(new Model("Chen/1", Model.KIND_SPINE, Model.SRC_ASSET,
+                R.string.model_chen, R.string.skin_default,
                 "models/Chen/1", "models/previews/Chen_1.png"));
-        l.add(new Model("Kalts/1", Model.KIND_SPINE, Model.SRC_ASSET, "凯尔希", "默认服装",
+        l.add(new Model("Kalts/1", Model.KIND_SPINE, Model.SRC_ASSET,
+                R.string.model_kaltsit, R.string.skin_default,
                 "models/Kalts/1", "models/previews/Kalts_1.png"));
-        l.add(new Model("Ptilopsis/1", Model.KIND_SPINE, Model.SRC_ASSET, "白面鸮", "默认服装",
+        l.add(new Model("Ptilopsis/1", Model.KIND_SPINE, Model.SRC_ASSET,
+                R.string.model_ptilopsis, R.string.skin_default,
                 "models/Ptilopsis/1", "models/previews/Ptilopsis_1.png"));
-        l.add(new Model("Ptilopsis/2", Model.KIND_SPINE, Model.SRC_ASSET, "白面鸮", "见习联结者",
+        l.add(new Model("Ptilopsis/2", Model.KIND_SPINE, Model.SRC_ASSET,
+                R.string.model_ptilopsis, R.string.skin_ptilopsis_2,
                 "models/Ptilopsis/2", "models/previews/Ptilopsis_2.png"));
-        l.add(new Model("Ptilopsis/3", Model.KIND_SPINE, Model.SRC_ASSET, "白面鸮", "幽静",
+        l.add(new Model("Ptilopsis/3", Model.KIND_SPINE, Model.SRC_ASSET,
+                R.string.model_ptilopsis, R.string.skin_ptilopsis_3,
                 "models/Ptilopsis/3", "models/previews/Ptilopsis_3.png"));
 
         BUILTIN = Collections.unmodifiableList(l);
@@ -151,7 +167,7 @@ public final class ModelStore {
             n++;
         }
         File dest = new File(modelsDir(c), id.substring("user/".length()));
-        if (!moveDir(modelDir, dest)) throw new Exception("无法写入模型目录");
+        if (!moveDir(modelDir, dest)) throw new Exception(c.getString(R.string.err_write_model_dir));
         Model m = new Model(id, kind, Model.SRC_FILE, name, skin, dest.getAbsolutePath(), null);
         saveEntry(c, m);
         return m;
@@ -161,7 +177,7 @@ public final class ModelStore {
         List<Model> list = imported(c);
         for (Model m : list) {
             if (!m.id.equals(id)) continue;
-            Model nm = new Model(m.id, m.kind, m.src, m.name, m.skin, m.dir,
+            Model nm = new Model(m.id, m.kind, m.src, m.displayName(c), m.displaySkin(c), m.dir,
                     preview != null && preview.exists() ? preview.getAbsolutePath() : null);
             replaceEntry(c, nm);
             return;
@@ -208,8 +224,8 @@ public final class ModelStore {
                 JSONObject o = new JSONObject();
                 o.put("id", m.id);
                 o.put("kind", m.kind);
-                o.put("name", m.name);
-                o.put("skin", m.skin);
+                o.put("name", m.displayName(c));
+                o.put("skin", m.displaySkin(c));
                 o.put("dir", m.dir);
                 o.put("preview", m.preview == null ? "" : m.preview);
                 arr.put(o);

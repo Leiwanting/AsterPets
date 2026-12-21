@@ -188,7 +188,7 @@ public final class Updater {
             i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
             ctx.startActivity(i);
         } catch (Throwable t) {
-            ToastUtil.show(ctx, "无法打开浏览器，请手动访问 GitHub Releases");
+            ToastUtil.show(ctx, ctx.getString(R.string.err_open_browser));
         }
     }
 

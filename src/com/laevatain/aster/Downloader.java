@@ -17,6 +17,21 @@ public final class Downloader {
     public interface Progress {
         void onProgress(long done, long total);
         boolean isCancelled();
+        /** 用于取本地化文案；返回 null 时退回英文硬编码 */
+        android.content.Context ctx();
+    }
+
+    /** 取本地化文案，cb 为空时给英文兜底 */
+    private static String msg(Progress cb, int resId, Object... args) {
+        if (cb != null) {
+            android.content.Context c = cb.ctx();
+            if (c != null) {
+                try {
+                    return args.length == 0 ? c.getString(resId) : c.getString(resId, args);
+                } catch (Throwable t) { }
+            }
+        }
+        return "error " + resId;
     }
 
     public static final class Result {
@@ -132,7 +147,7 @@ public final class Downloader {
 
         String firstErr = r.message;
         for (int i = 0; i < mirrors.length; i++) {
-            if (cb != null && cb.isCancelled()) return new Result(false, "已取消", dest);
+            if (cb != null && cb.isCancelled()) return new Result(false, msg(cb, R.string.import_cancelled), dest);
             // 换源要清掉半截文件，否则续传会拼出坏数据
             try { if (dest.exists()) dest.delete(); } catch (Throwable t) { }
 
@@ -143,7 +158,7 @@ public final class Downloader {
             }
             Log.w(TAG, "mirror #" + i + " failed: " + m.message);
         }
-        return new Result(false, "所有镜像均失败（原地址: " + firstErr + "）", dest);
+        return new Result(false, cb == null ? "all mirrors failed" : msg(cb, R.string.import_mirrors_failed, String.valueOf(firstErr)), dest);
     }
 
     /** 把 url 下载到 dest（dest 已存在则尝试续传）。 */
@@ -155,7 +170,7 @@ public final class Downloader {
             conn = open(url, existing);
             int code = conn.getResponseCode();
             if (code == 416) {   // 已经下完
-                return new Result(true, "已存在", dest);
+                return new Result(true, cb == null ? "exists" : msg(cb, R.string.import_exists), dest);
             }
             if (code == 206 && existing > 0) {
                 Log.i(TAG, "resume from " + existing);
@@ -177,7 +192,7 @@ public final class Downloader {
                 if (cb != null && cb.isCancelled()) {
                     try { fo.close(); } catch (Throwable t) { }
                     fo = null;
-                    return new Result(false, "已取消", dest);
+                    return new Result(false, msg(cb, R.string.import_cancelled), dest);
                 }
                 fo.write(buf, 0, n);
                 done += n;
@@ -189,7 +204,7 @@ public final class Downloader {
             }
             fo.close(); fo = null;
             if (cb != null) cb.onProgress(done, total > 0 ? total : done);
-            return new Result(true, "下载完成", dest);
+            return new Result(true, cb == null ? "done" : msg(cb, R.string.import_done), dest);
         } catch (Throwable t) {
             Log.e(TAG, "download failed: " + url, t);
             return new Result(false, String.valueOf(t.getMessage()), dest);

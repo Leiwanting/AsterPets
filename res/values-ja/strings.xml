@@ -1,0 +1,249 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+
+    <string name="app_name">Aster</string>
+
+    <!-- ============================================================ メイン画面 -->
+    <string name="app_subtitle">デスクトップペット · Alpha</string>
+    <string name="app_subtitle_ver">デスクトップペット · v%1$s</string>
+
+    <string name="section_builtin">内蔵モデル</string>
+    <string name="section_imported">インポート済み (%1$d)</string>
+    <string name="hint_import_empty">右上の ☰ →「モデルをダウンロード」から、モデルの URL かアーカイブのリンクを貼り付けて追加できます。</string>
+    <string name="tag_builtin">内蔵</string>
+    <string name="tag_imported">インポート</string>
+    <string name="toast_switching">%1$s に切り替え中</string>
+
+    <string name="btn_start_pet">ペットを起動</string>
+    <string name="btn_stop_pet">ペットを停止</string>
+    <string name="btn_starting">ペットを起動中…</string>
+
+    <!-- ============================================================ モデル操作 -->
+    <string name="action_rename">名前を変更</string>
+    <string name="action_regen_preview">プレビューを再生成</string>
+    <string name="action_delete">削除</string>
+    <string name="toast_generating_preview">プレビューを生成中…</string>
+    <string name="dialog_rename_title">名前を変更</string>
+    <string name="dialog_ok">OK</string>
+    <string name="dialog_cancel">キャンセル</string>
+    <string name="dialog_delete">削除</string>
+    <string name="dialog_close">閉じる</string>
+    <string name="dialog_delete_model_title">モデルを削除</string>
+    <string name="dialog_delete_model_msg">「%1$s」を削除しますか？モデルファイルも一緒に削除されます。</string>
+    <string name="hint_search">モデルを検索</string>
+
+    <!-- ============================================================ ドロワー -->
+    <string name="drawer_title">メニュー</string>
+    <string name="drawer_import_title">モデルをダウンロード</string>
+    <string name="drawer_import_sub">リンクから Spine / Live2D モデルをインポート</string>
+
+    <string name="section_display">表示</string>
+    <string name="toggle_fill_height">高さを埋める（武器が大きいキャラがきれいに見えます）</string>
+    <string name="hint_window_size">現在のウィンドウ %1$d×%2$d dp（画面幅の %3$d%%）</string>
+    <string name="preset_small">小</string>
+    <string name="preset_medium">中</string>
+    <string name="preset_large">大</string>
+    <string name="preset_xlarge">特大</string>
+    <string name="seek_scale">全体サイズ</string>
+    <string name="seek_win_w">ウィンドウ幅の基準</string>
+    <string name="seek_win_h">ウィンドウ高さの基準</string>
+    <string name="seek_opacity">不透明度</string>
+
+    <string name="section_touch">タッチ</string>
+    <string name="toggle_hit_layer">タッチ領域を分離（推奨）</string>
+    <string name="hint_hit_layer">オンにすると描画ウィンドウがタッチを受け取らなくなり、空白部分が他のアプリを遮らなくなります。\n下の比率で決まる小さい領域だけがドラッグとタップを担当します。</string>
+    <string name="seek_hit_ratio">タッチ領域の比率</string>
+    <string name="seek_hit_offset">タッチ領域の上下オフセット</string>
+    <string name="seek_pad_bottom">下部の余白</string>
+    <string name="hint_pad_bottom">モデルの足元とウィンドウ下端の距離。\n足がジェスチャーバーに隠れる場合は大きくしてください。</string>
+
+    <string name="section_live2d">Live2D</string>
+    <string name="toggle_face_track">カメラで顔を追跡</string>
+    <string name="hint_face_track">カメラの権限が必要です。オンにすると首の動き・まばたき・口の開きがあなたの表情に追従します（Live2D モデルのみ）。</string>
+    <string name="seek_face_smooth">追跡の感度</string>
+    <string name="seek_face_gain">表情の振幅</string>
+    <string name="seek_face_angle">首の回転範囲</string>
+    <string name="seek_mouth_gain">口の開きの振幅</string>
+    <string name="hint_mouth_gain">口パクの感度はモデルによって大きく異なります。\nMao などは大きめに、Hiyori は 1.0 のままで構いません。</string>
+
+    <string name="section_action">アクション</string>
+    <string name="toggle_fit_wide">横幅の広いアクションを自動縮小</string>
+    <string name="hint_fit_wide">一部のモデル（Achievement Star/IX など）には通常の 4 倍の幅になる\n演出アクションがあります。オンなら全体が収まるよう縮小し、\nオフなら元の大きさのまま左右が切れます。</string>
+    <string name="toggle_auto_resize">アクションに合わせてウィンドウを変更</string>
+    <string name="hint_auto_resize">寝そべりや座りは待機時より横幅が広くなります。オンならウィンドウが\nそれに合わせて広がり、オフならウィンドウサイズは固定されます。</string>
+    <string name="toggle_walk">デスクトップ上を歩く</string>
+    <string name="toggle_sit">座る</string>
+    <string name="toggle_sleep">眠る</string>
+    <string name="toggle_special">特殊アクション</string>
+
+    <string name="item_reset_pos">ペットを中央に戻す</string>
+    <string name="item_reset_pos_sub">再起動後に反映されます</string>
+    <string name="toast_pos_reset">位置をリセットしました</string>
+    <string name="item_reset_all">すべての設定をリセット</string>
+    <string name="item_reset_all_sub">表示・タッチ・アクションの設定を初期値に戻します</string>
+    <string name="dialog_reset_all_title">すべての設定をリセット</string>
+    <string name="dialog_reset_all_msg">表示・タッチ・アクションの設定が初期値に戻ります。インポートしたモデルは影響を受けません。</string>
+    <string name="dialog_reset">リセット</string>
+    <string name="toast_reset_done">設定を初期値に戻しました</string>
+
+    <string name="section_power">省電力</string>
+    <string name="toggle_sleep_timer">時間帯で自動的に隠す</string>
+    <string name="hint_sleep_timer">指定した時間帯はペットを隠して、夜間の邪魔にならないようにします。</string>
+    <string name="item_sleep_start">隠し始める時刻</string>
+    <string name="item_sleep_end">再表示する時刻</string>
+    <string name="toast_sleep_range_invalid">開始と終了の時刻を別にしてください</string>
+
+    <string name="section_language">言語</string>
+    <string name="item_language">言語</string>
+    <string name="lang_system">システムに従う</string>
+
+    <string name="item_log">ログを表示</string>
+    <string name="item_log_sub">描画がおかしいときはここを送ってください</string>
+    <string name="item_update">アップデートを確認</string>
+    <string name="item_update_sub">現在 v%1$s</string>
+    <string name="item_about">このアプリについて</string>
+    <string name="item_about_sub">AsterPets · AGPL-3.0-only</string>
+
+    <!-- ============================================================ 更新 -->
+    <string name="toast_checking_update">アップデートを確認中…</string>
+    <string name="dialog_latest_title">最新バージョンです</string>
+    <string name="dialog_latest_msg">現在のバージョン v%1$s — 利用可能な更新はありません。</string>
+    <string name="dialog_got_it">OK</string>
+    <string name="update_new_version">新しいバージョン：v%1$s%2$s</string>
+    <string name="update_current_version">現在のバージョン：v%1$s</string>
+    <string name="update_found_title">新しいバージョンがあります</string>
+    <string name="update_available_title">アップデートがあります</string>
+    <string name="update_size">（%.1f MB）</string>
+    <string name="btn_update_now">今すぐ更新</string>
+    <string name="btn_later">あとで</string>
+    <string name="btn_open_releases">Releases を開く</string>
+    <string name="err_open_browser">ブラウザを開けません。GitHub Releases に直接アクセスしてください。</string>
+
+    <!-- ============================================================ インポート -->
+    <string name="import_need_url">先にモデルの URL を貼り付けてください</string>
+    <string name="import_need_http">URL は http(s):// で始まる必要があります</string>
+    <string name="import_downloading">ダウンロード中 %1$s</string>
+    <string name="import_pick_file">モデルのアーカイブを選択</string>
+    <string name="import_no_picker">ファイル選択画面を開けません</string>
+    <string name="import_reading">ファイルを読み込み中…</string>
+    <string name="import_read_failed">読み込みに失敗しました</string>
+    <string name="import_cancelling">キャンセル中…</string>
+
+    <!-- ============================================================ 権限 / 通知 -->
+    <string name="perm_overlay_needed">オーバーレイ権限がないため、ペットを表示できません</string>
+    <string name="perm_overlay_title">「他のアプリの上に重ねて表示」権限が必要です</string>
+    <string name="perm_camera_denied">カメラの権限がありません</string>
+    <string name="toast_face_on">顔追跡をオンにしました</string>
+
+    <!-- ============================================================ ログ -->
+    <string name="log_title">実行ログ</string>
+    <string name="log_loading">(読み込み中…)</string>
+    <string name="log_empty">(ログはまだありません)</string>
+    <string name="log_read_failed">(読み込み失敗: %1$s)</string>
+    <string name="log_pause">一時停止</string>
+    <string name="log_resume">再開</string>
+    <string name="log_all">すべて</string>
+    <string name="log_no_category">(この分類のログはありません)</string>
+
+    <!-- ============================================================ アプリについて -->
+    <string name="about_title">このアプリについて</string>
+    <string name="about_back">戻る</string>
+    <string name="about_desc">シンプルな Android デスクトップペット\nアークナイツの Spine モデルと Live2D に対応</string>
+    <string name="about_check_update">アップデートを確認</string>
+    <string name="about_changelog">更新履歴</string>
+    <string name="about_section_project">プロジェクト</string>
+    <string name="about_section_opensource">オープンソース</string>
+    <string name="about_source">ソースコード</string>
+    <string name="about_homepage">プロジェクトページ</string>
+    <string name="about_issues">問題を報告</string>
+    <string name="about_contributing">コントリビューションガイド</string>
+    <string name="about_thanks">謝辞</string>
+    <string name="about_license">AGPL-3.0 ライセンス</string>
+    <string name="about_third_party">サードパーティライセンス</string>
+    <string name="about_qq_group">QQ グループ</string>
+    <string name="about_qq_hint">タップでグループ番号を表示</string>
+    <string name="about_qq_dialog_title">QQ グループ</string>
+    <string name="about_qq_dialog_msg">グループ番号：%1$s\n\nQQ でこの番号を検索して参加するか、「番号をコピー」をタップしてください。</string>
+    <string name="about_copy_qq">番号をコピー</string>
+    <string name="about_copied">%1$s をコピーしました</string>
+    <string name="about_copy_failed">コピーに失敗しました。手動で控えてください</string>
+    <string name="about_open_failed">リンクを開けません</string>
+    <string name="about_view_details">詳細を見る</string>
+    <string name="about_footer">Copyright © 2025 Laevatain\nAGPL-3.0-only</string>
+    <string name="about_new_version_title">新しいバージョン v%1$s</string>
+    <string name="about_update_msg">現在 v%1$s  →  v%2$s%3$s\n\n%4$s</string>
+    <string name="about_thanks_body">本プロジェクトは以下のオープンソースプロジェクトなしには実現できませんでした：\n\n· spine-webgl — Spine 3.8 WebGL ランタイム\n· PixiJS 6.5 — 2D レンダリングエンジン\n· Live2D Cubism SDK 5.1 — Live2D ランタイム\n· pixi-live2d-display — Live2D と Pixi のブリッジ\n· MediaPipe FaceLandmarker — 顔ランドマーク検出\n· Apache Commons Compress — zip/7z/tar の展開\n· junrar — RAR / RAR5 の展開\n· XZ for Java — xz の展開\n\nモデル素材はアークナイツ由来で、著作権は Hypergryph に帰属します。</string>
+    <string name="about_third_party_body">spine-webgl — Spine Runtimes License\nPixiJS — MIT License\nLive2D Cubism SDK — Live2D Proprietary Software License\npixi-live2d-display — MIT License\nMediaPipe — Apache License 2.0\nApache Commons Compress — Apache License 2.0\njunrar — UnRAR License\nXZ for Java — Public Domain\nslf4j — MIT License\n\nライセンス全文はリポジトリの THIRD-PARTY.md にあります。</string>
+
+    <!-- ============================================================ 通知 / サービス -->
+    <string name="notif_channel">ペット実行中</string>
+    <string name="notif_channel_desc">ペットをデスクトップに表示し続けます</string>
+    <string name="notif_title">Aster が実行中です</string>
+    <string name="notif_text">タップでペットを停止</string>
+    <string name="notif_stop">ペットを停止</string>
+
+    <string name="err_start_pet">ペットの起動に失敗しました: %1$s</string>
+    <string name="err_model_read">モデルファイルの読み込みに失敗しました</string>
+    <string name="err_render">描画エラー: %1$s</string>
+    <string name="err_write_model_dir">モデルディレクトリに書き込めません</string>
+
+    <!-- ============================================================ モデル名 -->
+    <string name="model_wisadel">ウィシャデル</string>
+    <string name="model_amiya">アーミヤ</string>
+    <string name="model_chen">チェン</string>
+    <string name="model_kaltsit">ケルシー</string>
+    <string name="model_ptilopsis">フィリオプシス</string>
+    <string name="model_miku">初音ミク</string>
+    <string name="model_hiyori">ひより</string>
+    <string name="model_mao">マオ</string>
+
+    <string name="skin_default">デフォルト衣装</string>
+    <string name="skin_wisadel_2">テスタメント・コレクション/XV</string>
+    <string name="skin_wisadel_3">アチーブメント・スター/IX</string>
+    <string name="skin_wisadel_4">動く立ち絵</string>
+    <string name="skin_wisadel_5">動く立ち絵 · テスタメント・コレクション/XV</string>
+    <string name="skin_amiya_2">見習いコネクター</string>
+    <string name="skin_ptilopsis_2">見習いコネクター</string>
+    <string name="skin_ptilopsis_3">静寂</string>
+    <string name="skin_l2d_demo">Live2D サンプル</string>
+    <string name="skin_l2d_catgirl">Live2D 猫娘</string>
+
+    <!-- ============================================================ インポート画面 -->
+    <string name="import_hint">モデルの直リンクまたはアーカイブの URL（zip / 7z / rar / tar / tar.gz / tar.xz）を貼り付けてください。1 行に 1 つ。</string>
+    <string name="import_local_file">ローカルファイル</string>
+    <string name="import_start">ダウンロード開始</string>
+    <string name="import_download_progress">ダウンロード中 %1$d KB / %2$d KB</string>
+    <string name="import_download_progress_n">ダウンロード中 %1$d KB</string>
+    <string name="import_downloading_n">ダウンロード中 (%1$d/%2$d)</string>
+    <string name="import_extracting">展開中…</string>
+    <string name="import_detecting">モデルを検出中…</string>
+    <string name="import_installing">インストール中…</string>
+    <string name="import_no_model_in_zip">アーカイブに使用可能なモデルが見つかりません（.skel/.atlas/.png または *.model3.json が必要）</string>
+    <string name="import_no_model">使用可能なモデルが見つかりません</string>
+    <string name="import_install_failed">インストール失敗（モデルディレクトリに書き込めません）</string>
+    <string name="import_failed">インストール失敗</string>
+    <string name="import_ok">%1$d 個のモデルをインポートしました</string>
+    <string name="import_fail_detail">インポート失敗: %1$s</string>
+    <string name="import_no_url">ダウンロード可能な URL がありません</string>
+    <string name="import_cancelled">キャンセルしました</string>
+    <string name="import_download_failed">ダウンロード失敗: %1$s</string>
+    <string name="import_mirrors_failed">すべてのミラーが失敗しました（元の URL: %1$s）</string>
+    <string name="import_exists">既に存在します</string>
+    <string name="import_done">ダウンロード完了</string>
+    <string name="import_pick_title">モデルのアーカイブを選択</string>
+    <string name="imported_skin">インポート</string>
+    <string name="crash_title">⚠️ クラッシュ</string>
+    <string name="crash_copy">コピー</string>
+    <string name="crash_copied">コピーしました</string>
+    <string name="crash_view_log">ログを見る</string>
+    <string name="crash_log_line">アプリがクラッシュしました。詳細は「ログを見る → CRASH」を確認してください。</string>
+    <string name="clip_qq_label">QQ グループ番号</string>
+
+    <string name="action_manage">管理</string>
+    <string name="sort_recent_on">最近使用順</string>
+    <string name="sort_recent_off">最近使用順に並べる</string>
+    <string name="dialog_batch_title">インポート済みモデルの管理</string>
+    <string name="dialog_batch_delete">選択を削除</string>
+    <string name="toast_batch_deleted">%1$d 個のモデルを削除しました</string>
+
+</resources>

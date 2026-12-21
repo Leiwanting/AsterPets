@@ -52,7 +52,7 @@ public final class ModelImporter {
                 File work = null;
                 try {
                     if (urls == null || urls.isEmpty()) {
-                        cb.onDone(false, "没有可下载的地址", added);
+                        cb.onDone(false, ctx.getString(R.string.import_no_url), added);
                         return;
                     }
                     work = new File(ctx.getCacheDir(), "import_" + System.currentTimeMillis());
@@ -64,28 +64,29 @@ public final class ModelImporter {
                     List<File> downloaded = new ArrayList<File>();
                     int idx = 0;
                     for (String url : urls) {
-                        if (cb.isCancelled()) { cb.onDone(false, "已取消", added); return; }
+                        if (cb.isCancelled()) { cb.onDone(false, ctx.getString(R.string.import_cancelled), added); return; }
                         idx++;
                         String name = Downloader.guessName(url);
                         String ext = Downloader.guessExt(url);
                         File dest = new File(dl, name + ext);
-                        final String label = "下载中 (" + idx + "/" + urls.size() + ")";
+                        final String label = ctx.getString(R.string.import_downloading_n, idx, urls.size());
                         cb.onStage(label);
                         final int fi = idx;
                         // 用带镜像回退的版本：raw.githubusercontent.com 常被重置
                         Downloader.Result r = Downloader.downloadWithMirrors(url, dest, new Downloader.Progress() {
                             @Override public void onProgress(long done, long total) { cb.onProgress(done, total); }
                             @Override public boolean isCancelled() { return cb.isCancelled(); }
+                            @Override public Context ctx() { return ctx; }
                         });
                         if (!r.ok) {
-                            cb.onDone(false, "下载失败: " + r.message, added);
+                            cb.onDone(false, ctx.getString(R.string.import_download_failed, r.message), added);
                             return;
                         }
                         downloaded.add(dest);
                     }
 
                     // 2) 解压 / 归位
-                    cb.onStage("解压中…");
+                    cb.onStage(ctx.getString(R.string.import_extracting));
                     File unpack = new File(work, "unpack");
                     unpack.mkdirs();
                     int totalFiles = 0;
@@ -109,25 +110,25 @@ public final class ModelImporter {
                             totalFiles++;
                         }
                     }
-                    if (cb.isCancelled()) { cb.onDone(false, "已取消", added); return; }
+                    if (cb.isCancelled()) { cb.onDone(false, ctx.getString(R.string.import_cancelled), added); return; }
 
                     // 3) 识别
-                    cb.onStage("识别模型…");
+                    cb.onStage(ctx.getString(R.string.import_detecting));
                     List<ModelDetector.Found> found = ModelDetector.scan(unpack);
                     if (found.isEmpty()) {
-                        cb.onDone(false, "压缩包里没有找到可用的模型（需要 .skel/.atlas/.png 或 *.model3.json）", added);
+                        cb.onDone(false, ctx.getString(R.string.import_no_model_in_zip), added);
                         return;
                     }
 
                     // 4) 登记
-                    cb.onStage("安装中…");
+                    cb.onStage(ctx.getString(R.string.import_installing));
                     int n = 0;
                     for (ModelDetector.Found fd : found) {
                         if (cb.isCancelled()) break;
                         n++;
                         try {
                             String name = fd.name;
-                            String skin = fd.kind == Model.KIND_LIVE2D ? "Live2D" : "导入模型";
+                            String skin = fd.kind == Model.KIND_LIVE2D ? "Live2D" : ctx.getString(R.string.imported_skin);
                             // 压缩包内常见外层目录名就是角色名，尽量用它
                             if (fd.dir.getParentFile() != null && !fd.dir.getParentFile().equals(unpack)) {
                                 String parent = fd.dir.getParentFile().getName();
@@ -142,13 +143,13 @@ public final class ModelImporter {
                         }
                     }
                     if (added.isEmpty()) {
-                        cb.onDone(false, "安装失败（无法写入模型目录）", added);
+                        cb.onDone(false, ctx.getString(R.string.import_install_failed), added);
                         return;
                     }
-                    cb.onDone(true, "成功导入 " + added.size() + " 个模型", added);
+                    cb.onDone(true, ctx.getString(R.string.import_ok, added.size()), added);
                 } catch (Throwable t) {
                     Log.e(TAG, "import failed", t);
-                    cb.onDone(false, "导入失败: " + t.getMessage(), added);
+                    cb.onDone(false, ctx.getString(R.string.import_fail_detail, String.valueOf(t.getMessage())), added);
                 } finally {
                     if (work != null) ModelStore.deleteTree(work);
                 }
@@ -166,14 +167,14 @@ public final class ModelImporter {
                     work = new File(ctx.getCacheDir(), "import_" + System.currentTimeMillis());
                     File unpack = new File(work, "unpack");
                     unpack.mkdirs();
-                    cb.onStage("解压中…");
+                    cb.onStage(ctx.getString(R.string.import_extracting));
                     ArchiveExtractor.extract(archive, unpack, new ArchiveExtractor.Progress() {
                         @Override public void onProgress(long done, long total) { cb.onProgress(done, total); }
                         @Override public boolean isCancelled() { return cb.isCancelled(); }
                     });
-                    cb.onStage("识别模型…");
+                    cb.onStage(ctx.getString(R.string.import_detecting));
                     List<ModelDetector.Found> found = ModelDetector.scan(unpack);
-                    if (found.isEmpty()) { cb.onDone(false, "没有找到可用模型", added); return; }
+                    if (found.isEmpty()) { cb.onDone(false, ctx.getString(R.string.import_no_model), added); return; }
                     for (ModelDetector.Found fd : found) {
                         if (cb.isCancelled()) break;
                         String name = fd.name;
@@ -182,12 +183,14 @@ public final class ModelImporter {
                             if (parent != null && parent.length() > 0) name = parent;
                         }
                         Model m = ModelStore.register(ctx, fd.dir, fd.kind, name,
-                                fd.kind == Model.KIND_LIVE2D ? "Live2D" : "导入模型");
+                                fd.kind == Model.KIND_LIVE2D ? "Live2D" : ctx.getString(R.string.imported_skin));
                         added.add(m);
                     }
-                    cb.onDone(!added.isEmpty(), added.isEmpty() ? "安装失败" : "成功导入 " + added.size() + " 个模型", added);
+                    cb.onDone(!added.isEmpty(), added.isEmpty()
+                        ? ctx.getString(R.string.import_failed)
+                        : ctx.getString(R.string.import_ok, added.size()), added);
                 } catch (Throwable t) {
-                    cb.onDone(false, "导入失败: " + t.getMessage(), added);
+                    cb.onDone(false, ctx.getString(R.string.import_fail_detail, String.valueOf(t.getMessage())), added);
                 } finally {
                     if (work != null) ModelStore.deleteTree(work);
                 }

@@ -2,6 +2,7 @@ package com.laevatain.aster;
 
 import android.app.Activity;
 import android.app.AlertDialog;
+import android.content.Context;
 import android.content.DialogInterface;
 import android.content.Intent;
 import android.graphics.Color;
@@ -34,13 +35,18 @@ public class AboutActivity extends Activity {
     private static final String CONTRIBUTING = REPO + "/blob/main/CONTRIBUTING.md";
     private static final String THIRD_PARTY = REPO + "/blob/main/THIRD-PARTY.md";
 
-    private static final int INK = 0xFF14171F;
-    private static final int MUTED = 0xFF8A8F9C;
-    private static final int ACCENT = 0xFF3B6CFF;
-    private static final int ACCENT_SOFT = 0xFFEEF4FF;
-    private static final int CARD = 0xFFFFFFFF;
+    // 颜色统一走 Theme，随深色模式切换（不再用 static final 硬编码）
+    private int ink()   { return Theme.ink(this); }
+    private int muted() { return Theme.muted(this); }
+    private int accent(){ return Theme.accent(this); }
+    private int accentSoft() { return Theme.accentSoft(this); }
+    private int card()  { return Theme.card(this); }
 
     private LinearLayout content;
+
+    @Override protected void attachBaseContext(Context newBase) {
+        super.attachBaseContext(Lang.wrap(newBase));
+    }
 
     @Override protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
@@ -53,18 +59,18 @@ public class AboutActivity extends Activity {
 
         buildHeader();
         buildActions();
-        buildSection("项目", new Item[]{
-                new Item(R.drawable.ic_code, "源代码", REPO),
-                new Item(R.drawable.ic_globe, "项目主页", REPO),
-                new Item(R.drawable.ic_bug, "问题反馈", ISSUES),
+        buildSection(getString(R.string.about_section_project), new Item[]{
+                new Item(R.drawable.ic_code, getString(R.string.about_source), REPO),
+                new Item(R.drawable.ic_globe, getString(R.string.about_homepage), REPO),
+                new Item(R.drawable.ic_bug, getString(R.string.about_issues), ISSUES),
                 new Item(R.drawable.ic_telegram, "Telegram", TELEGRAM),
-                new Item(R.drawable.ic_qq, "QQ 群", null, "点击查看群号")
+                new Item(R.drawable.ic_qq, getString(R.string.about_qq_group), null, getString(R.string.about_qq_hint))
         });
-        buildSection("开源", new Item[]{
-                new Item(R.drawable.ic_contribute, "贡献指南", CONTRIBUTING),
-                new Item(R.drawable.ic_heart, "致谢", null, null, true),
-                new Item(R.drawable.ic_license, "AGPL-3.0 许可证", LICENSE_URL),
-                new Item(R.drawable.ic_doc, "第三方许可证", null, null, true)
+        buildSection(getString(R.string.about_section_opensource), new Item[]{
+                new Item(R.drawable.ic_contribute, getString(R.string.about_contributing), CONTRIBUTING),
+                new Item(R.drawable.ic_heart, getString(R.string.about_thanks), null, null, Item.THANKS),
+                new Item(R.drawable.ic_license, getString(R.string.about_license), LICENSE_URL),
+                new Item(R.drawable.ic_doc, getString(R.string.about_third_party), null, null, Item.THIRD_PARTY)
         });
 
         buildFooter();
@@ -76,7 +82,7 @@ public class AboutActivity extends Activity {
         TextView title = new TextView(this);
         title.setText("AsterPets");
         title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 40);
-        title.setTextColor(ACCENT);
+        title.setTextColor(accent());
         title.setTypeface(Typeface.DEFAULT_BOLD);
         title.setLetterSpacing(-0.02f);
         content.addView(title);
@@ -90,16 +96,16 @@ public class AboutActivity extends Activity {
         TextView verTv = new TextView(this);
         verTv.setText(ver + " (" + code + ")");
         verTv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
-        verTv.setTextColor(MUTED);
+        verTv.setTextColor(muted());
         LinearLayout.LayoutParams vlp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         vlp.topMargin = dp(6);
         content.addView(verTv, vlp);
 
         TextView desc = new TextView(this);
-        desc.setText("简约风格的 Android 桌面宠物\n支持明日方舟 Spine 模型与 Live2D");
+        desc.setText(getString(R.string.about_desc));
         desc.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
-        desc.setTextColor(INK);
+        desc.setTextColor(ink());
         desc.setLineSpacing(dp(4), 1f);
         LinearLayout.LayoutParams dlp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
@@ -125,7 +131,7 @@ public class AboutActivity extends Activity {
         btn.setPadding(dp(18), dp(11), dp(20), dp(11));
         GradientDrawable bg = new GradientDrawable();
         bg.setCornerRadius(dp(24));
-        bg.setColor(ACCENT);
+        bg.setColor(accent());
         btn.setBackground(bg);
 
         ImageView icon = new ImageView(this);
@@ -136,7 +142,7 @@ public class AboutActivity extends Activity {
         btn.addView(icon, ilp);
 
         TextView bt = new TextView(this);
-        bt.setText("检查更新");
+        bt.setText(R.string.about_check_update);
         bt.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
         bt.setTextColor(Color.WHITE);
         bt.setTypeface(Typeface.DEFAULT_BOLD);
@@ -149,9 +155,9 @@ public class AboutActivity extends Activity {
 
         // 更新日志（文字按钮）
         TextView log = new TextView(this);
-        log.setText("更新日志");
+        log.setText(R.string.about_changelog);
         log.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
-        log.setTextColor(INK);
+        log.setTextColor(ink());
         log.setPadding(dp(18), dp(11), dp(18), dp(11));
         log.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) {
@@ -167,21 +173,26 @@ public class AboutActivity extends Activity {
     // ---------------------------------------------------------------- 列表
 
     private static class Item {
+        /** 内部弹窗类型，避免用标题文字做判断（切换语言后会失配） */
+        static final int NONE = 0;
+        static final int THANKS = 1;
+        static final int THIRD_PARTY = 2;
+
         final int icon;
         final String title;
         final String url;
         final String hint;
-        final boolean internal;
+        final int internal;
 
         Item(int icon, String title, String url) {
-            this(icon, title, url, null, false);
+            this(icon, title, url, null, NONE);
         }
 
         Item(int icon, String title, String url, String hint) {
-            this(icon, title, url, hint, false);
+            this(icon, title, url, hint, NONE);
         }
 
-        Item(int icon, String title, String url, String hint, boolean internal) {
+        Item(int icon, String title, String url, String hint, int internal) {
             this.icon = icon;
             this.title = title;
             this.url = url;
@@ -194,7 +205,7 @@ public class AboutActivity extends Activity {
         TextView label = new TextView(this);
         label.setText(name);
         label.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
-        label.setTextColor(MUTED);
+        label.setTextColor(muted());
         label.setTypeface(Typeface.DEFAULT_BOLD);
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
@@ -207,7 +218,7 @@ public class AboutActivity extends Activity {
         card.setOrientation(LinearLayout.VERTICAL);
         GradientDrawable bg = new GradientDrawable();
         bg.setCornerRadius(dp(16));
-        bg.setColor(CARD);
+        bg.setColor(card());
         card.setBackground(bg);
         content.addView(card, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
@@ -238,11 +249,11 @@ public class AboutActivity extends Activity {
         iconBox.setGravity(Gravity.CENTER);
         GradientDrawable ibg = new GradientDrawable();
         ibg.setCornerRadius(dp(11));
-        ibg.setColor(ACCENT_SOFT);
+        ibg.setColor(accentSoft());
         iconBox.setBackground(ibg);
         ImageView iv = new ImageView(this);
         iv.setImageResource(it.icon);
-        iv.setColorFilter(ACCENT);
+        iv.setColorFilter(accent());
         iconBox.addView(iv, new LinearLayout.LayoutParams(dp(19), dp(19)));
         LinearLayout.LayoutParams ilp = new LinearLayout.LayoutParams(dp(36), dp(36));
         ilp.rightMargin = dp(14);
@@ -251,19 +262,19 @@ public class AboutActivity extends Activity {
         TextView tv = new TextView(this);
         tv.setText(it.title);
         tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
-        tv.setTextColor(INK);
+        tv.setTextColor(ink());
         r.addView(tv, new LinearLayout.LayoutParams(0,
                 ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 
         ImageView arrow = new ImageView(this);
-        arrow.setImageResource(it.internal ? R.drawable.ic_chevron : R.drawable.ic_open);
+        arrow.setImageResource(it.internal != Item.NONE ? R.drawable.ic_chevron : R.drawable.ic_open);
         arrow.setColorFilter(0xFFB8BDC9);
         r.addView(arrow, new LinearLayout.LayoutParams(dp(16), dp(16)));
 
         r.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) {
-                if (it.internal) {
-                    if ("致谢".equals(it.title)) showThanks();
+                if (it.internal != Item.NONE) {
+                    if (it.internal == Item.THANKS) showThanks();
                     else showThirdParty();
                     return;
                 }
@@ -276,26 +287,26 @@ public class AboutActivity extends Activity {
                      * 会直接失败或跳到应用商店。复制群号更可靠。
                      */
                     new AlertDialog.Builder(AboutActivity.this)
-                            .setTitle("QQ 交流群")
-                            .setMessage("群号：" + QQ_GROUP + "\n\n"
-                                    + "可在 QQ 里搜索群号加入，或点「复制群号」。")
-                            .setPositiveButton("复制群号", new DialogInterface.OnClickListener() {
+                            .setTitle(R.string.about_qq_dialog_title)
+                            .setMessage(getString(R.string.about_qq_dialog_msg, QQ_GROUP))
+                            .setPositiveButton(R.string.about_copy_qq, new DialogInterface.OnClickListener() {
                                 @Override public void onClick(DialogInterface d, int w) {
                                     try {
                                         android.content.ClipboardManager cm =
                                                 (android.content.ClipboardManager)
                                                         getSystemService(CLIPBOARD_SERVICE);
                                         cm.setPrimaryClip(android.content.ClipData
-                                                .newPlainText("QQ群号", QQ_GROUP));
+                                                .newPlainText(getString(R.string.clip_qq_label), QQ_GROUP));
                                         Toast.makeText(AboutActivity.this,
-                                                "已复制 " + QQ_GROUP, Toast.LENGTH_SHORT).show();
+                                                getString(R.string.about_copied, QQ_GROUP),
+                                                Toast.LENGTH_SHORT).show();
                                     } catch (Throwable t) {
                                         Toast.makeText(AboutActivity.this,
-                                                "复制失败，请手动记录", Toast.LENGTH_SHORT).show();
+                                                R.string.about_copy_failed, Toast.LENGTH_SHORT).show();
                                     }
                                 }
                             })
-                            .setNegativeButton("关闭", null)
+                            .setNegativeButton(R.string.dialog_close, null)
                             .show();
                     return;
                 }
@@ -308,41 +319,19 @@ public class AboutActivity extends Activity {
     // ---------------------------------------------------------------- 弹窗
 
     private void showThanks() {
-        String txt =
-                "本项目的实现离不开这些开源项目：\n\n" +
-                "· spine-webgl — Spine 3.8 WebGL 运行时\n" +
-                "· PixiJS 6.5 — 2D 渲染引擎\n" +
-                "· Live2D Cubism SDK 5.1 — Live2D 运行时\n" +
-                "· pixi-live2d-display — Live2D 与 Pixi 的桥接\n" +
-                "· MediaPipe FaceLandmarker — 人脸关键点检测\n" +
-                "· Apache Commons Compress — 解压 zip/7z/tar\n" +
-                "· junrar — RAR / RAR5 解压\n" +
-                "· XZ for Java — xz 解压\n\n" +
-                "模型资源来自明日方舟，版权归鹰角网络所有。";
         new AlertDialog.Builder(this)
-                .setTitle("致谢")
-                .setMessage(txt)
-                .setPositiveButton("关闭", null)
+                .setTitle(R.string.about_thanks)
+                .setMessage(R.string.about_thanks_body)
+                .setPositiveButton(R.string.dialog_close, null)
                 .show();
     }
 
     private void showThirdParty() {
-        String txt =
-                "spine-webgl — Spine Runtimes License\n" +
-                "PixiJS — MIT License\n" +
-                "Live2D Cubism SDK — Live2D Proprietary Software License\n" +
-                "pixi-live2d-display — MIT License\n" +
-                "MediaPipe — Apache License 2.0\n" +
-                "Apache Commons Compress — Apache License 2.0\n" +
-                "junrar — UnRAR License\n" +
-                "XZ for Java — Public Domain\n" +
-                "slf4j — MIT License\n\n" +
-                "完整许可证文本见仓库 THIRD-PARTY.md。";
         new AlertDialog.Builder(this)
-                .setTitle("第三方许可证")
-                .setMessage(txt)
-                .setPositiveButton("关闭", null)
-                .setNeutralButton("查看详情", new DialogInterface.OnClickListener() {
+                .setTitle(R.string.about_third_party)
+                .setMessage(R.string.about_third_party_body)
+                .setPositiveButton(R.string.dialog_close, null)
+                .setNeutralButton(R.string.about_view_details, new DialogInterface.OnClickListener() {
                     @Override public void onClick(DialogInterface d, int w) {
                         openUrl(THIRD_PARTY);
                     }
@@ -351,34 +340,34 @@ public class AboutActivity extends Activity {
     }
 
     private void checkUpdate() {
-        Toast.makeText(this, "正在检查更新…", Toast.LENGTH_SHORT).show();
+        Toast.makeText(this, R.string.toast_checking_update, Toast.LENGTH_SHORT).show();
         Updater.check(this, new Updater.Callback() {
             @Override public void onResult(final Updater.UpdateInfo info) {
                 if (isFinishing()) return;
                 if (info == null) {
                     new AlertDialog.Builder(AboutActivity.this)
-                            .setTitle("已是最新版本")
-                            .setMessage("当前版本 v" + Updater.currentVersion(AboutActivity.this)
-                                    + "，没有可用的更新。")
-                            .setPositiveButton("好", null)
+                            .setTitle(R.string.dialog_latest_title)
+                            .setMessage(getString(R.string.dialog_latest_msg,
+                                    Updater.currentVersion(AboutActivity.this)))
+                            .setPositiveButton(R.string.dialog_got_it, null)
                             .show();
                     return;
                 }
                 String size = info.size > 0
-                        ? String.format(java.util.Locale.US, "（%.1f MB）", info.size / 1024.0 / 1024.0)
+                        ? getString(R.string.update_size, info.size / 1024.0 / 1024.0)
                         : "";
                 String notes = info.notes == null ? "" : info.notes.trim();
                 if (notes.length() > 800) notes = notes.substring(0, 800) + "…";
                 new AlertDialog.Builder(AboutActivity.this)
-                        .setTitle("发现新版本 v" + info.version)
-                        .setMessage("当前 v" + Updater.currentVersion(AboutActivity.this)
-                                + "  →  v" + info.version + size + "\n\n" + notes)
-                        .setPositiveButton("立即更新", new DialogInterface.OnClickListener() {
+                        .setTitle(getString(R.string.about_new_version_title, info.version))
+                        .setMessage(getString(R.string.about_update_msg,
+                                Updater.currentVersion(AboutActivity.this), info.version, size, notes))
+                        .setPositiveButton(R.string.btn_update_now, new DialogInterface.OnClickListener() {
                             @Override public void onClick(DialogInterface d, int w) {
                                 Updater.openDownload(AboutActivity.this, info);
                             }
                         })
-                        .setNegativeButton("稍后", null)
+                        .setNegativeButton(R.string.btn_later, null)
                         .show();
             }
         });
@@ -388,7 +377,7 @@ public class AboutActivity extends Activity {
 
     private void buildFooter() {
         TextView f = new TextView(this);
-        f.setText("Copyright © 2025 Laevatain\nAGPL-3.0-only");
+        f.setText(R.string.about_footer);
         f.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11);
         f.setTextColor(0xFFB0B5C1);
         f.setGravity(Gravity.CENTER);
@@ -406,7 +395,7 @@ public class AboutActivity extends Activity {
         try {
             startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url)));
         } catch (Throwable t) {
-            Toast.makeText(this, "无法打开链接", Toast.LENGTH_SHORT).show();
+            Toast.makeText(this, R.string.about_open_failed, Toast.LENGTH_SHORT).show();
         }
     }
 

@@ -1,11 +1,40 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!--
+  浅色主题（默认）。
+  深色模式在 values-night/colors.xml，键名完全一致，只换色值。
+  Java 代码统一通过 Theme.xxx() 读取，不要直接写 0xFF... 字面量。
+-->
 <resources>
+
+    <!-- 背景层次 -->
     <color name="bg">#F5F6FA</color>
     <color name="card">#FFFFFF</color>
+    <color name="card_pressed">#FAFBFC</color>
+    <color name="field">#F7F8FC</color>
+
+    <!-- 文字 -->
     <color name="ink">#14171F</color>
     <color name="muted">#8A8F9C</color>
+    <color name="faint">#B3B8C4</color>
+    <color name="hint_text">#B0B5C1</color>
+
+    <!-- 主色 -->
     <color name="accent">#3B6CFF</color>
     <color name="accent_dark">#2C55D9</color>
     <color name="accent_soft">#EEF4FF</color>
+    <color name="accent_pressed">#F2F5FF</color>
+    <color name="accent_line">#D8E2FF</color>
+
+    <!-- 分隔与描边 -->
     <color name="line">#E3E6EE</color>
+    <color name="line_soft">#F0F2F7</color>
+    <color name="divider">#EDF0F5</color>
+
+    <!-- 图标 -->
+    <color name="icon_arrow">#B8BDC9</color>
+
+    <!-- 状态 -->
+    <color name="danger">#E05A2B</color>
+    <color name="transparent">#00000000</color>
+
 </resources>

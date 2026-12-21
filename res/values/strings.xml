@@ -1,4 +1,254 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!--
+  默认语言：英文。
+  中文（简体 / 繁體）与日文分别放在 values-zh / values-zh-rTW / values-ja。
+  新增文案时四个文件都要补，缺的条目会自动回落到这里。
+-->
 <resources>
-    <string name="app_name">Aster桌宠</string>
+
+    <string name="app_name">Aster</string>
+
+    <!-- ============================================================ 主界面 -->
+    <string name="app_subtitle">Desktop Pet · Alpha</string>
+    <string name="app_subtitle_ver">Desktop Pet · v%1$s</string>
+
+    <string name="section_builtin">Built-in models</string>
+    <string name="section_imported">Imported (%1$d)</string>
+    <string name="hint_import_empty">Tap ☰ → Download model, then paste a model URL or archive link.</string>
+    <string name="tag_builtin">Built-in</string>
+    <string name="tag_imported">Imported</string>
+    <string name="toast_switching">Switching to %1$s</string>
+
+    <string name="btn_start_pet">Start pet</string>
+    <string name="btn_stop_pet">Stop pet</string>
+    <string name="btn_starting">Starting pet…</string>
+
+    <!-- ============================================================ 模型操作 -->
+    <string name="action_rename">Rename</string>
+    <string name="action_regen_preview">Regenerate preview</string>
+    <string name="action_delete">Delete</string>
+    <string name="toast_generating_preview">Generating preview…</string>
+    <string name="dialog_rename_title">Rename</string>
+    <string name="dialog_ok">OK</string>
+    <string name="dialog_cancel">Cancel</string>
+    <string name="dialog_delete">Delete</string>
+    <string name="dialog_close">Close</string>
+    <string name="dialog_delete_model_title">Delete model</string>
+    <string name="dialog_delete_model_msg">Delete “%1$s”? Its model files will be removed as well.</string>
+    <string name="hint_search">Search models</string>
+
+    <!-- ============================================================ 抽屉 -->
+    <string name="drawer_title">Menu</string>
+    <string name="drawer_import_title">Download model</string>
+    <string name="drawer_import_sub">Import Spine / Live2D models from a link</string>
+
+    <string name="section_display">Display</string>
+    <string name="toggle_fill_height">Fill height (characters with big weapons show better)</string>
+    <string name="hint_window_size">Window %1$d×%2$d dp (%3$d%% of screen width)</string>
+    <string name="preset_small">S</string>
+    <string name="preset_medium">M</string>
+    <string name="preset_large">L</string>
+    <string name="preset_xlarge">XL</string>
+    <string name="seek_scale">Overall size</string>
+    <string name="seek_win_w">Window width base</string>
+    <string name="seek_win_h">Window height base</string>
+    <string name="seek_opacity">Opacity</string>
+
+    <string name="section_touch">Touch</string>
+    <string name="toggle_hit_layer">Separate touch area (recommended)</string>
+    <string name="hint_hit_layer">The render window stops receiving touches, so empty space no longer blocks other apps.\nOnly a smaller area sized by the slider below handles dragging and taps.</string>
+    <string name="seek_hit_ratio">Touch area ratio</string>
+    <string name="seek_hit_offset">Touch area vertical offset</string>
+    <string name="seek_pad_bottom">Bottom margin</string>
+    <string name="hint_pad_bottom">Distance between the model\'s feet and the bottom of the window.\nIncrease this if the legs are covered by the gesture bar.</string>
+
+    <string name="section_live2d">Live2D</string>
+    <string name="toggle_face_track">Camera face tracking</string>
+    <string name="hint_face_track">Requires camera permission. Head turns, blinks and mouth opening follow your face (Live2D models only).</string>
+    <string name="seek_face_smooth">Tracking sensitivity</string>
+    <string name="seek_face_gain">Expression gain</string>
+    <string name="seek_face_angle">Head turn range</string>
+    <string name="seek_mouth_gain">Mouth opening gain</string>
+    <string name="hint_mouth_gain">Mouth sensitivity differs a lot between models.\nRaise it for models like Mao; 1.0 is fine for Hiyori.</string>
+
+    <string name="section_action">Actions</string>
+    <string name="toggle_fit_wide">Auto-scale wide actions</string>
+    <string name="hint_fit_wide">Some models (e.g. Achievement Star/IX) have very wide performance actions,\nup to 4× their normal width. When on, they shrink to fit;\nwhen off, they keep their size and get cropped at the sides.</string>
+    <string name="toggle_auto_resize">Resize window with actions</string>
+    <string name="hint_auto_resize">Lying down or sitting is wider than idling. When on, the window grows with the model;\nwhen off, the window size stays fixed.</string>
+    <string name="toggle_walk">Allow walking on the desktop</string>
+    <string name="toggle_sit">Allow sitting</string>
+    <string name="toggle_sleep">Allow sleeping</string>
+    <string name="toggle_special">Allow special actions</string>
+
+    <string name="item_reset_pos">Move pet back to center</string>
+    <string name="item_reset_pos_sub">Takes effect after restart</string>
+    <string name="toast_pos_reset">Position reset</string>
+    <string name="item_reset_all">Reset all settings</string>
+    <string name="item_reset_all_sub">Restore default display, touch and action settings</string>
+    <string name="dialog_reset_all_title">Reset all settings</string>
+    <string name="dialog_reset_all_msg">Display, touch and action settings will return to their defaults. Imported models are not affected.</string>
+    <string name="dialog_reset">Reset</string>
+    <string name="toast_reset_done">Settings restored to defaults</string>
+
+    <string name="section_power">Power</string>
+    <string name="toggle_sleep_timer">Auto-hide on schedule</string>
+    <string name="hint_sleep_timer">Hide the pet during the selected time range to avoid disturbance at night.</string>
+    <string name="item_sleep_start">Hide from</string>
+    <string name="item_sleep_end">Show again at</string>
+    <string name="toast_sleep_range_invalid">Start and end time must differ</string>
+
+    <string name="section_language">Language</string>
+    <string name="item_language">Language</string>
+    <string name="lang_system">Follow system</string>
+
+    <string name="item_log">View log</string>
+    <string name="item_log_sub">Send me this if rendering breaks</string>
+    <string name="item_update">Check for updates</string>
+    <string name="item_update_sub">Current v%1$s</string>
+    <string name="item_about">About</string>
+    <string name="item_about_sub">AsterPets · AGPL-3.0-only</string>
+
+    <!-- ============================================================ 更新 -->
+    <string name="toast_checking_update">Checking for updates…</string>
+    <string name="dialog_latest_title">You\'re up to date</string>
+    <string name="dialog_latest_msg">Current version v%1$s — no updates available.</string>
+    <string name="dialog_got_it">Got it</string>
+    <string name="update_new_version">New version: v%1$s%2$s</string>
+    <string name="update_current_version">Current version: v%1$s</string>
+    <string name="update_found_title">New version found</string>
+    <string name="update_available_title">Update available</string>
+    <string name="update_size"> (%.1f MB)</string>
+    <string name="btn_update_now">Update now</string>
+    <string name="btn_later">Later</string>
+    <string name="btn_open_releases">Open Releases</string>
+    <string name="err_open_browser">Cannot open a browser. Please visit GitHub Releases manually.</string>
+
+    <!-- ============================================================ 导入 -->
+    <string name="import_need_url">Paste a model URL first</string>
+    <string name="import_need_http">The URL must start with http(s)://</string>
+    <string name="import_downloading">Downloading %1$s</string>
+    <string name="import_pick_file">Choose a model archive</string>
+    <string name="import_no_picker">Cannot open the file picker</string>
+    <string name="import_reading">Reading file…</string>
+    <string name="import_read_failed">Read failed</string>
+    <string name="import_cancelling">Cancelling…</string>
+
+    <!-- ============================================================ 权限 / 提示 -->
+    <string name="perm_overlay_needed">No overlay permission — the pet cannot be shown</string>
+    <string name="perm_overlay_title">“Display over other apps” permission required</string>
+    <string name="perm_camera_denied">Camera permission not granted</string>
+    <string name="toast_face_on">Face tracking enabled</string>
+
+    <!-- ============================================================ 日志 -->
+    <string name="log_title">Runtime log</string>
+    <string name="log_loading">(loading…)</string>
+    <string name="log_empty">(no log yet)</string>
+    <string name="log_read_failed">(read failed: %1$s)</string>
+    <string name="log_pause">Pause</string>
+    <string name="log_resume">Resume</string>
+    <string name="log_all">All</string>
+    <string name="log_no_category">(no log in this category)</string>
+
+    <!-- ============================================================ 关于 -->
+    <string name="about_title">About</string>
+    <string name="about_back">Back</string>
+    <string name="about_desc">A minimal Android desktop pet.\nSupports Arknights Spine models and Live2D.</string>
+    <string name="about_check_update">Check for updates</string>
+    <string name="about_changelog">Changelog</string>
+    <string name="about_section_project">Project</string>
+    <string name="about_section_opensource">Open source</string>
+    <string name="about_source">Source code</string>
+    <string name="about_homepage">Project home</string>
+    <string name="about_issues">Report an issue</string>
+    <string name="about_contributing">Contributing guide</string>
+    <string name="about_thanks">Credits</string>
+    <string name="about_license">AGPL-3.0 license</string>
+    <string name="about_third_party">Third-party licenses</string>
+    <string name="about_qq_group">QQ group</string>
+    <string name="about_qq_hint">Tap to view the group number</string>
+    <string name="about_qq_dialog_title">QQ group</string>
+    <string name="about_qq_dialog_msg">Group number: %1$s\n\nSearch this number in QQ to join, or tap “Copy group number”.</string>
+    <string name="about_copy_qq">Copy group number</string>
+    <string name="about_copied">Copied %1$s</string>
+    <string name="about_copy_failed">Copy failed, please note it down manually</string>
+    <string name="about_open_failed">Cannot open the link</string>
+    <string name="about_view_details">View details</string>
+    <string name="about_footer">Copyright © 2025 Laevatain\nAGPL-3.0-only</string>
+    <string name="about_new_version_title">New version v%1$s</string>
+    <string name="about_update_msg">Current v%1$s  →  v%2$s%3$s\n\n%4$s</string>
+    <string name="about_thanks_body">This project would not exist without these open-source projects:\n\n· spine-webgl — Spine 3.8 WebGL runtime\n· PixiJS 6.5 — 2D rendering engine\n· Live2D Cubism SDK 5.1 — Live2D runtime\n· pixi-live2d-display — Live2D bridge for Pixi\n· MediaPipe FaceLandmarker — face landmark detection\n· Apache Commons Compress — zip/7z/tar extraction\n· junrar — RAR / RAR5 extraction\n· XZ for Java — xz extraction\n\nModel assets come from Arknights; copyright belongs to Hypergryph.</string>
+    <string name="about_third_party_body">spine-webgl — Spine Runtimes License\nPixiJS — MIT License\nLive2D Cubism SDK — Live2D Proprietary Software License\npixi-live2d-display — MIT License\nMediaPipe — Apache License 2.0\nApache Commons Compress — Apache License 2.0\njunrar — UnRAR License\nXZ for Java — Public Domain\nslf4j — MIT License\n\nFull license texts are in THIRD-PARTY.md in the repository.</string>
+
+    <!-- ============================================================ 通知 / 服务 -->
+    <string name="notif_channel">Pet running</string>
+    <string name="notif_channel_desc">Keeps the pet visible on your desktop</string>
+    <string name="notif_title">Aster is running</string>
+    <string name="notif_text">Tap to stop the pet</string>
+    <string name="notif_stop">Stop pet</string>
+
+    <string name="err_start_pet">Failed to start pet: %1$s</string>
+    <string name="err_model_read">Failed to read the model files</string>
+    <string name="err_render">Render error: %1$s</string>
+    <string name="err_write_model_dir">Cannot write to the model directory</string>
+
+    <!-- ============================================================ 模型名 -->
+    <string name="model_wisadel">Wis\'adel</string>
+    <string name="model_amiya">Amiya</string>
+    <string name="model_chen">Ch\'en</string>
+    <string name="model_kaltsit">Kal\'tsit</string>
+    <string name="model_ptilopsis">Ptilopsis</string>
+    <string name="model_miku">Hatsune Miku</string>
+    <string name="model_hiyori">Hiyori</string>
+    <string name="model_mao">Mao</string>
+
+    <string name="skin_default">Default outfit</string>
+    <string name="skin_wisadel_2">Test Collection/XV</string>
+    <string name="skin_wisadel_3">Achievement Star/IX</string>
+    <string name="skin_wisadel_4">Dynamic illustration</string>
+    <string name="skin_wisadel_5">Dynamic illustration · Test Collection/XV</string>
+    <string name="skin_amiya_2">Fresh Fastener</string>
+    <string name="skin_ptilopsis_2">Fresh Fastener</string>
+    <string name="skin_ptilopsis_3">Serenity</string>
+    <string name="skin_l2d_demo">Live2D demo</string>
+    <string name="skin_l2d_catgirl">Live2D catgirl</string>
+
+    <!-- ============================================================ 导入面板 -->
+    <string name="import_hint">Paste a model direct link or archive URL (zip / 7z / rar / tar / tar.gz / tar.xz). One URL per line.</string>
+    <string name="import_local_file">Local file</string>
+    <string name="import_start">Start download</string>
+    <string name="import_download_progress">Downloading %1$d KB / %2$d KB</string>
+    <string name="import_download_progress_n">Downloading %1$d KB</string>
+    <string name="import_downloading_n">Downloading (%1$d/%2$d)</string>
+    <string name="import_extracting">Extracting…</string>
+    <string name="import_detecting">Detecting models…</string>
+    <string name="import_installing">Installing…</string>
+    <string name="import_no_model_in_zip">No usable model found in the archive (needs .skel/.atlas/.png or *.model3.json)</string>
+    <string name="import_no_model">No usable model found</string>
+    <string name="import_install_failed">Install failed (cannot write to the model directory)</string>
+    <string name="import_failed">Install failed</string>
+    <string name="import_ok">Imported %1$d model(s)</string>
+    <string name="import_fail_detail">Import failed: %1$s</string>
+    <string name="import_no_url">No downloadable URL</string>
+    <string name="import_cancelled">Cancelled</string>
+    <string name="import_download_failed">Download failed: %1$s</string>
+    <string name="import_mirrors_failed">All mirrors failed (original: %1$s)</string>
+    <string name="import_exists">Already exists</string>
+    <string name="import_done">Download complete</string>
+    <string name="import_pick_title">Choose a model archive</string>
+    <string name="imported_skin">Imported</string>
+    <string name="crash_title">⚠️ Crash</string>
+    <string name="crash_copy">Copy</string>
+    <string name="crash_copied">Copied</string>
+    <string name="crash_view_log">View log</string>
+    <string name="crash_log_line">The app crashed. See “View log → CRASH” for details.</string>
+    <string name="clip_qq_label">QQ group number</string>
+
+    <string name="action_manage">Manage</string>
+    <string name="sort_recent_on">Recent first</string>
+    <string name="sort_recent_off">Sort by recent</string>
+    <string name="dialog_batch_title">Manage imported models</string>
+    <string name="dialog_batch_delete">Delete selected</string>
+    <string name="toast_batch_deleted">Deleted %1$d model(s)</string>
+
 </resources>

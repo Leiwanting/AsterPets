@@ -30,13 +30,13 @@
                 android:tint="@color/ink"
                 android:scaleX="-1"
                 android:background="?android:attr/selectableItemBackgroundBorderless"
-                android:contentDescription="返回" />
+                android:contentDescription="@string/about_back" />
 
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginLeft="6dp"
-                android:text="关于"
+                android:text="@string/about_title"
                 android:textColor="@color/ink"
                 android:textSize="20sp"
                 android:textStyle="bold" />

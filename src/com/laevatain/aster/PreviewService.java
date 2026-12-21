@@ -195,7 +195,10 @@ public class PreviewService extends Service {
         current = null;
         stage = 0;
         cleanup();
-        ui.postDelayed(new Runnable() { @Override public void run() { next(); } }, 120);
+        // 上一张收尾到下一张启动之间留一点间隔，让 WebView 彻底释放。
+        // 之前 120ms 偏短：连续生成 15 张时，上一个 WebView 的 GL 纹理
+        // 还没释放完就建新的，低端机容易 OOM。250ms 更稳，总耗时也只多 2 秒。
+        ui.postDelayed(new Runnable() { @Override public void run() { next(); } }, 250);
     }
 
     private void cleanup() {

@@ -1,6 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <style name="AppTheme" parent="@android:style/Theme.Material.Light.NoActionBar">
+
+    <!--
+      主题父级用 DayNight：系统切到深色模式时自动加载 values-night/。
+      NoActionBar 是因为所有界面都用代码构建，不需要系统标题栏。
+    -->
+    <style name="AppTheme" parent="@android:style/Theme.DeviceDefault.DayNight">
+        <item name="android:windowNoTitle">true</item>
+        <item name="android:windowActionBar">false</item>
         <item name="android:windowBackground">@color/bg</item>
         <item name="android:colorAccent">@color/accent</item>
         <item name="android:colorPrimary">@color/accent</item>
@@ -8,4 +15,5 @@
         <item name="android:navigationBarColor">@color/bg</item>
         <item name="android:windowActionModeOverlay">true</item>
     </style>
+
 </resources>

@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  深色主题。
+  键名与 values/colors.xml 完全一致，只换色值。
+  设计要点：
+    · 背景不用纯黑（#000），用略偏蓝的深灰，长时间看不刺眼
+    · 卡片比背景亮一档，靠明度区分层次而不是靠阴影
+    · 主色提亮（#5B85FF），深色背景上蓝色容易显暗
+-->
+<resources>
+
+    <!-- 背景层次 -->
+    <color name="bg">#0F1116</color>
+    <color name="card">#191C24</color>
+    <color name="card_pressed">#1F2330</color>
+    <color name="field">#22262F</color>
+
+    <!-- 文字 -->
+    <color name="ink">#E8EAF0</color>
+    <color name="muted">#8E94A3</color>
+    <color name="faint">#6B7280</color>
+    <color name="hint_text">#5E6675</color>
+
+    <!-- 主色 -->
+    <color name="accent">#5B85FF</color>
+    <color name="accent_dark">#4A72E8</color>
+    <color name="accent_soft">#1B2338</color>
+    <color name="accent_pressed">#1E2740</color>
+    <color name="accent_line">#2C3A5C</color>
+
+    <!-- 分隔与描边 -->
+    <color name="line">#2A2F3C</color>
+    <color name="line_soft">#232833</color>
+    <color name="divider">#232833</color>
+
+    <!-- 图标 -->
+    <color name="icon_arrow">#5E6675</color>
+
+    <!-- 状态 -->
+    <color name="danger">#FF7A4D</color>
+    <color name="transparent">#00000000</color>
+
+</resources>

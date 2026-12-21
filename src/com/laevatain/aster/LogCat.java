@@ -76,14 +76,16 @@ public final class LogCat {
     public static synchronized String read(Context c) {
         try {
             File f = file(c);
-            if (!f.exists()) return "(暂无日志)";
+            if (!f.exists()) return c.getString(R.string.log_empty);
             java.io.FileInputStream in = new java.io.FileInputStream(f);
             java.io.ByteArrayOutputStream bo = new java.io.ByteArrayOutputStream();
             byte[] buf = new byte[16384]; int n;
             while ((n = in.read(buf)) > 0) bo.write(buf, 0, n);
             in.close();
             return new String(bo.toByteArray(), "UTF-8");
-        } catch (Throwable t) { return "(读取失败: " + t + ")"; }
+        } catch (Throwable t) {
+            return c.getString(R.string.log_read_failed, String.valueOf(t));
+        }
     }
 
     private LogCat() {}

@@ -2,6 +2,7 @@ package com.laevatain.aster;
 
 import android.app.Activity;
 import android.app.AlertDialog;
+import android.content.Context;
 import android.content.DialogInterface;
 import android.content.Intent;
 import android.graphics.Bitmap;
@@ -60,6 +61,9 @@ public class MainActivity extends Activity {
     private boolean importRunning = false;
     private volatile boolean importCancel = false;
 
+    /** 模型列表搜索关键词，null 表示未搜索 */
+    private String searchQuery = null;
+
     @Override protected void onDestroy() {
         // 兜底：Activity 被系统回收时不一定走 Dialog.onDismiss，
         // 这里再清一次，防止 LogCat 持有已销毁的 Activity。
@@ -67,21 +71,27 @@ public class MainActivity extends Activity {
         super.onDestroy();
     }
 
+    /**
+     * 语言包装必须在这里做。
+     *
+     * <p>attachBaseContext 是 Activity 拿到 Context 的第一个时机，
+     * 早于 onCreate 里的 setContentView 和任何 getString()，
+     * 所以在这里换 Locale 才能让整页文案都跟着变。
+     */
+    @Override protected void attachBaseContext(Context newBase) {
+        super.attachBaseContext(Lang.wrap(newBase));
+    }
+
     @Override protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        CrashHandler.install(this);
+        setContentView(R.layout.activity_main);
         // 显示版本号，方便确认装的是哪一版（Alpha 阶段频繁迭代）
         try {
             TextView tvv = findViewById(R.id.tvVersion);
-            if (tvv != null) {
-                android.content.pm.PackageInfo pi =
-                        getPackageManager().getPackageInfo(getPackageName(), 0);
-                String vn = pi.versionName == null ? "?" : pi.versionName;
-                String stage = vn.toLowerCase().contains("alpha") ? ""
-                        : (vn.toLowerCase().contains("beta") ? "" : " Alpha");
-                tvv.setText("桌面宠物 · v" + vn + stage);
-            }
+            if (tvv != null) tvv.setText(getString(R.string.app_subtitle_ver,
+                    Updater.currentVersion(this)));
         } catch (Throwable t) { }
-        setContentView(R.layout.activity_main);
 
         modelList = findViewById(R.id.modelList);
         drawer = findViewById(R.id.drawer);
@@ -104,6 +114,8 @@ public class MainActivity extends Activity {
 
         // 启动后延迟检查更新，避免和首屏渲染抢资源
         ui.postDelayed(new Runnable() { @Override public void run() { autoCheckUpdate(); } }, 1200);
+        // 上次崩溃过就先提示，优先级高于更新检查
+        ui.postDelayed(new Runnable() { @Override public void run() { maybeShowCrash(); } }, 400);
         btnCloseDrawer.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) { closeDrawer(); }
         });
@@ -118,7 +130,7 @@ public class MainActivity extends Activity {
         });
         btnCancelImport.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) {
-                if (importRunning) { importCancel = true; setImportStatus("正在取消…"); }
+                if (importRunning) { importCancel = true; setImportStatus(getString(R.string.import_cancelling)); }
                 else closeImport();
             }
         });
@@ -161,30 +173,223 @@ public class MainActivity extends Activity {
 
     private void buildModelList() {
         modelList.removeAllViews();
-        List<Model> all = ModelStore.all(this);
         String cur = Prefs.getModel(this);
-        if (!ModelStore.exists(this, cur)) cur = ModelStore.DEFAULT_ID;
+
+        // 搜索框只在模型较多时才有意义，少的时候隐藏省空间
+        List<Model> importedAll = ModelStore.imported(this);
+        if (importedAll.size() + 15 > 8) modelList.addView(searchBar());
+
+        String q = searchQuery == null ? "" : searchQuery.trim().toLowerCase(java.util.Locale.ROOT);
+        boolean filtering = q.length() > 0;
 
         // 内置
-        modelList.addView(sectionLabel("内置模型"));
-        for (Model m : all) {
-            if (!m.isAsset()) continue;
-            modelList.addView(modelCard(m, m.id.equals(cur)));
+        List<Model> builtin = new ArrayList<Model>();
+        for (Model m : ModelStore.all(this)) {
+            if (m.isAsset() && matches(m, q)) builtin.add(m);
         }
-        // 导入
-        List<Model> imported = ModelStore.imported(this);
-        modelList.addView(sectionLabel("已导入 (" + imported.size() + ")"));
-        if (imported.isEmpty()) {
-            TextView hint = text("点右上角 ☰ →「下载模型」，粘贴模型地址或压缩包链接即可添加", 12, 0xFF8A8F9C, false);
-            hint.setPadding(dp(6), dp(4), dp(6), dp(14));
-            modelList.addView(hint);
-        } else {
-            for (Model m : imported) modelList.addView(modelCard(m, m.id.equals(cur)));
+        // 已导入
+        List<Model> imported = new ArrayList<Model>();
+        for (Model m : importedAll) {
+            if (matches(m, q)) imported.add(m);
+        }
+        if (Prefs.getSortRecent(this) && !filtering) {
+            sortByRecent(builtin);
+            sortByRecent(imported);
+        }
+
+        if (builtin.size() > 0 || !filtering) {
+            modelList.addView(sectionLabel(getString(R.string.section_builtin)));
+            if (builtin.isEmpty()) {
+                modelList.addView(emptyHint(getString(R.string.log_no_category)));
+            }
+            for (Model m : builtin) modelList.addView(modelCard(m, m.id.equals(cur)));
+        }
+        if (imported.size() > 0 || !filtering) {
+            modelList.addView(importedHeader(importedAll.size()));
+            if (importedAll.isEmpty()) {
+                TextView hint = text(getString(R.string.hint_import_empty), 12, Theme.muted(this), false);
+                hint.setPadding(dp(6), dp(4), dp(6), dp(14));
+                modelList.addView(hint);
+            } else {
+                for (Model m : imported) modelList.addView(modelCard(m, m.id.equals(cur)));
+            }
+        }
+        if (filtering && builtin.isEmpty() && imported.isEmpty()) {
+            modelList.addView(emptyHint(getString(R.string.log_no_category)));
         }
     }
 
+    /** 「已导入 (N)」标题行，右侧带排序切换与批量管理入口 */
+    private View importedHeader(int count) {
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setPadding(dp(6), dp(8), dp(6), dp(8));
+
+        TextView title = text(getString(R.string.section_imported, count), 12, Theme.muted(this), true);
+        title.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        row.addView(title);
+
+        if (count > 0) {
+            TextView sort = text(getString(Prefs.getSortRecent(this)
+                            ? R.string.sort_recent_on : R.string.sort_recent_off),
+                    11, Theme.accent(this), false);
+            sort.setPadding(dp(8), dp(2), dp(8), dp(2));
+            sort.setOnClickListener(new View.OnClickListener() {
+                @Override public void onClick(View v) {
+                    Prefs.setSortRecent(MainActivity.this, !Prefs.getSortRecent(MainActivity.this));
+                    buildModelList();
+                }
+            });
+            row.addView(sort);
+
+            TextView manage = text(getString(R.string.action_manage), 11, Theme.accent(this), false);
+            manage.setPadding(dp(8), dp(2), dp(4), dp(2));
+            manage.setOnClickListener(new View.OnClickListener() {
+                @Override public void onClick(View v) { showBatchManage(); }
+            });
+            row.addView(manage);
+        }
+        return row;
+    }
+
+    /** 批量管理已导入模型：多选删除 */
+    private void showBatchManage() {
+        final List<Model> list = ModelStore.imported(this);
+        if (list.isEmpty()) return;
+
+        final String[] names = new String[list.size()];
+        final boolean[] checked = new boolean[list.size()];
+        for (int i = 0; i < list.size(); i++) {
+            Model m = list.get(i);
+            names[i] = m.displayName(this) + " · " + m.displaySkin(this);
+        }
+        new AlertDialog.Builder(this)
+                .setTitle(R.string.dialog_batch_title)
+                .setMultiChoiceItems(names, checked, new DialogInterface.OnMultiChoiceClickListener() {
+                    @Override public void onClick(DialogInterface d, int which, boolean isChecked) {
+                        checked[which] = isChecked;
+                    }
+                })
+                .setPositiveButton(R.string.dialog_batch_delete, new DialogInterface.OnClickListener() {
+                    @Override public void onClick(DialogInterface d, int w) {
+                        int n = 0;
+                        String curId = Prefs.getModel(MainActivity.this);
+                        boolean curRemoved = false;
+                        for (int i = 0; i < list.size(); i++) {
+                            if (!checked[i]) continue;
+                            Model m = list.get(i);
+                            if (m.id.equals(curId)) curRemoved = true;
+                            ModelStore.remove(MainActivity.this, m.id);
+                            n++;
+                        }
+                        if (n == 0) return;
+                        if (curRemoved) {
+                            Prefs.setModel(MainActivity.this, ModelStore.DEFAULT_ID);
+                            if (PetService.isRunning()) sendService(PetService.ACTION_RELOAD);
+                        }
+                        previewCache().evictAll();
+                        buildModelList();
+                        Toast.makeText(MainActivity.this,
+                                getString(R.string.toast_batch_deleted, n), Toast.LENGTH_SHORT).show();
+                    }
+                })
+                .setNegativeButton(R.string.dialog_cancel, null)
+                .show();
+    }
+
+    /** 名字或皮肤命中关键词 */
+    private boolean matches(Model m, String q) {
+        if (q.length() == 0) return true;
+        String hay = (m.displayName(this) + " " + m.displaySkin(this) + " " + m.id)
+                .toLowerCase(java.util.Locale.ROOT);
+        return hay.contains(q);
+    }
+
+    /** 最近用过的排前面，没用过的保持原顺序 */
+    private void sortByRecent(List<Model> list) {
+        final List<String> recent = new ArrayList<String>();
+        String raw = Prefs.getRecent(this);
+        if (raw != null && raw.length() > 0) {
+            for (String s : raw.split(",")) {
+                String t = s.trim();
+                if (t.length() > 0) recent.add(t);
+            }
+        }
+        if (recent.isEmpty()) return;
+        java.util.Collections.sort(list, new java.util.Comparator<Model>() {
+            @Override public int compare(Model a, Model b) {
+                int ia = recent.indexOf(a.id), ib = recent.indexOf(b.id);
+                if (ia < 0) ia = Integer.MAX_VALUE;
+                if (ib < 0) ib = Integer.MAX_VALUE;
+                return ia - ib;
+            }
+        });
+    }
+
+    /** 记一笔「最近使用」 */
+    private void touchRecent(String id) {
+        String raw = Prefs.getRecent(this);
+        List<String> list = new ArrayList<String>();
+        if (raw != null && raw.length() > 0) {
+            for (String s : raw.split(",")) {
+                String t = s.trim();
+                if (t.length() > 0 && !t.equals(id)) list.add(t);
+            }
+        }
+        list.add(0, id);
+        while (list.size() > 8) list.remove(list.size() - 1);
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < list.size(); i++) {
+            if (i > 0) sb.append(',');
+            sb.append(list.get(i));
+        }
+        Prefs.setRecent(this, sb.toString());
+    }
+
+    private View searchBar() {
+        EditText et = new EditText(this);
+        et.setHint(R.string.hint_search);
+        et.setText(searchQuery == null ? "" : searchQuery);
+        et.setSingleLine(true);
+        et.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
+        et.setTextColor(Theme.ink(this));
+        et.setHintTextColor(Theme.faint(this));
+        et.setPadding(dp(14), dp(9), dp(14), dp(9));
+        et.setBackground(roundRect(Theme.field(this), 12, Theme.line(this)));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        lp.bottomMargin = dp(8);
+        et.setLayoutParams(lp);
+        et.addTextChangedListener(new TextWatcher() {
+            @Override public void beforeTextChanged(CharSequence s, int a, int b, int c) { }
+            @Override public void onTextChanged(CharSequence s, int a, int b, int c) { }
+            @Override public void afterTextChanged(Editable s) {
+                searchQuery = s.toString();
+                // 重建列表，但要保住输入框焦点和光标
+                ui.removeCallbacks(rebuildList);
+                ui.postDelayed(rebuildList, 120);
+            }
+        });
+        return et;
+    }
+
+    private final Runnable rebuildList = new Runnable() {
+        @Override public void run() {
+            View focused = getCurrentFocus();
+            buildModelList();
+            if (focused != null) focused.requestFocus();
+        }
+    };
+
+    private TextView emptyHint(String s) {
+        TextView tv = text(s, 12, Theme.muted(this), false);
+        tv.setPadding(dp(6), dp(4), dp(6), dp(14));
+        return tv;
+    }
+
     private TextView sectionLabel(String s) {
-        TextView tv = text(s, 12, 0xFF8A8F9C, true);
+        TextView tv = text(s, 12, Theme.muted(this), true);
         tv.setPadding(dp(6), dp(8), dp(6), dp(8));
         return tv;
     }
@@ -194,8 +399,8 @@ public class MainActivity extends Activity {
         card.setOrientation(LinearLayout.HORIZONTAL);
         card.setGravity(Gravity.CENTER_VERTICAL);
         card.setPadding(dp(10), dp(8), dp(12), dp(8));
-        card.setBackground(roundRect(selected ? 0xFFEEF4FF : 0xFFFFFFFF, 18,
-                selected ? 0xFF3B6CFF : 0xFFE3E6EE));
+        card.setBackground(roundRect(selected ? Theme.accentSoft(this) : Theme.card(this), 18,
+                selected ? Theme.accent(this) : Theme.line(this)));
         LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, dp(84));
         clp.bottomMargin = dp(10);
@@ -210,12 +415,13 @@ public class MainActivity extends Activity {
         texts.setOrientation(LinearLayout.VERTICAL);
         texts.setPadding(dp(10), 0, 0, 0);
         texts.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-        texts.addView(text(m.name, 17, 0xFF14171F, true));
-        TextView skin = text(m.skin, 12, 0xFF8A8F9C, false);
+        texts.addView(text(m.displayName(this), 17, Theme.ink(this), true));
+        TextView skin = text(m.displaySkin(this), 12, Theme.muted(this), false);
         skin.setPadding(0, dp(3), 0, 0);
         texts.addView(skin);
-        TextView tag = text((m.isLive2D() ? "Live2D" : "Spine") + " · " + (m.isAsset() ? "内置" : "导入"),
-                10, 0xFFB3B8C4, false);
+        TextView tag = text((m.isLive2D() ? "Live2D" : "Spine") + " · "
+                        + getString(m.isAsset() ? R.string.tag_builtin : R.string.tag_imported),
+                10, Theme.faint(this), false);
         tag.setPadding(0, dp(2), 0, 0);
         texts.addView(tag);
 
@@ -225,11 +431,12 @@ public class MainActivity extends Activity {
         card.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) {
                 Prefs.setModel(MainActivity.this, m.id);
+                touchRecent(m.id);
                 buildModelList();
                 if (PetService.isRunning()) {
                     sendService(PetService.ACTION_RELOAD);
                     // 切换需要重建页面（几十~几百毫秒），给个反馈避免以为没反应
-                    ToastUtil.show(MainActivity.this, "正在切换到 " + m.name);
+                    ToastUtil.show(MainActivity.this, getString(R.string.toast_switching, m.displayName(MainActivity.this)));
                 }
                 ui.postDelayed(new Runnable() { @Override public void run() { updateToggleButton(); } }, 200);
             }
@@ -244,22 +451,89 @@ public class MainActivity extends Activity {
         return card;
     }
 
+    /**
+     * 预览图内存缓存。
+     *
+     * <p>之前每次 buildModelList 都重新 decode 一遍（列表里有 15+ 张 PNG，
+     * 每张 264~44KB），滚动和搜索时反复解码会明显卡顿。
+     * 用 LRU 缓存已解码的 Bitmap，容量按「张数」限制，8MB 大约够放 20 张缩略图。
+     */
+    private android.util.LruCache<String, Bitmap> previewCache;
+    /** 缩略图目标边长（px），按 58x68dp 的显示尺寸取 2 倍留余量 */
+    private int thumbPx;
+
+    private android.util.LruCache<String, Bitmap> previewCache() {
+        if (previewCache == null) {
+            int maxKb = (int) (Runtime.getRuntime().maxMemory() / 1024 / 8);
+            previewCache = new android.util.LruCache<String, Bitmap>(Math.min(maxKb, 8 * 1024)) {
+                @Override protected int sizeOf(String k, Bitmap v) {
+                    return v == null ? 0 : v.getByteCount() / 1024;
+                }
+            };
+        }
+        return previewCache;
+    }
+
     private void loadPreview(ImageView iv, Model m) {
         try {
-            Bitmap bm = null;
             String path = ModelStore.previewFor(this, m);
-            if (path != null) {
-                if (m.isAsset() && path.equals(m.preview)) {
-                    InputStream in = getAssets().open(path);
-                    bm = BitmapFactory.decodeStream(in);
-                    in.close();
-                } else {
-                    bm = BitmapFactory.decodeFile(path);
-                }
+            if (path == null) {
+                iv.setImageDrawable(roundRect(Theme.lineSoft(this), 10, 0));
+                return;
             }
-            if (bm != null) iv.setImageBitmap(bm);
-            else iv.setImageDrawable(roundRect(0xFFF0F2F7, 10, 0));
-        } catch (Throwable t) { }
+            String key = m.id + "|" + path;
+            Bitmap cached = previewCache().get(key);
+            if (cached != null) {
+                iv.setImageBitmap(cached);
+                return;
+            }
+            if (thumbPx <= 0) thumbPx = dp(120);
+
+            Bitmap bm = decodeSampled(path, m.isAsset() && path.equals(m.preview));
+            if (bm != null) {
+                previewCache().put(key, bm);
+                iv.setImageBitmap(bm);
+            } else {
+                iv.setImageDrawable(roundRect(Theme.lineSoft(this), 10, 0));
+            }
+        } catch (Throwable t) {
+            iv.setImageDrawable(roundRect(Theme.lineSoft(this), 10, 0));
+        }
+    }
+
+    /**
+     * 按目标尺寸采样解码。
+     *
+     * <p>原图可能是 1000px 级的立绘，直接 decode 到 ImageView 会占好几 MB，
+     * 先用 inJustDecodeBounds 量尺寸，再按 2 的幂降采样到接近显示大小。
+     */
+    private Bitmap decodeSampled(String path, boolean asset) {
+        try {
+            BitmapFactory.Options o = new BitmapFactory.Options();
+            o.inJustDecodeBounds = true;
+            if (asset) {
+                InputStream in = getAssets().open(path);
+                try { BitmapFactory.decodeStream(in, null, o); } finally { in.close(); }
+            } else {
+                BitmapFactory.decodeFile(path, o);
+            }
+            if (o.outWidth <= 0 || o.outHeight <= 0) return null;
+
+            int sample = 1;
+            while (o.outWidth / (sample * 2) >= thumbPx && o.outHeight / (sample * 2) >= thumbPx) {
+                sample *= 2;
+            }
+            BitmapFactory.Options d = new BitmapFactory.Options();
+            d.inSampleSize = sample;
+            d.inPreferredConfig = Bitmap.Config.ARGB_8888;
+            if (asset) {
+                InputStream in = getAssets().open(path);
+                try { return BitmapFactory.decodeStream(in, null, d); } finally { in.close(); }
+            }
+            return BitmapFactory.decodeFile(path, d);
+        } catch (Throwable t) {
+            return null;
+        }
     }
 
     /** 内置模型缺预览图时，交给设备端真实渲染补一张 */
@@ -271,13 +545,18 @@ public class MainActivity extends Activity {
 
     private void showModelActions(final Model m) {
         new AlertDialog.Builder(this)
-                .setTitle(m.name + " · " + m.skin)
-                .setItems(new String[]{"重命名", "重新生成预览图", "删除"}, new DialogInterface.OnClickListener() {
+                .setTitle(m.displayName(this) + " · " + m.displaySkin(this))
+                .setItems(new String[]{
+                        getString(R.string.action_rename),
+                        getString(R.string.action_regen_preview),
+                        getString(R.string.action_delete)
+                }, new DialogInterface.OnClickListener() {
                     @Override public void onClick(DialogInterface d, int which) {
                         if (which == 0) renameModel(m);
                         else if (which == 1) {
                             PreviewService.request(MainActivity.this, m.id);
-                            Toast.makeText(MainActivity.this, "正在生成预览图…", Toast.LENGTH_SHORT).show();
+                            Toast.makeText(MainActivity.this,
+                                    R.string.toast_generating_preview, Toast.LENGTH_SHORT).show();
                             ui.postDelayed(new Runnable() { @Override public void run() { buildModelList(); } }, 4000);
                         } else deleteModel(m);
                     }
@@ -286,28 +565,28 @@ public class MainActivity extends Activity {
 
     private void renameModel(final Model m) {
         final EditText et = new EditText(this);
-        et.setText(m.name);
+        et.setText(m.displayName(this));
         et.setSingleLine(true);
         new AlertDialog.Builder(this)
-                .setTitle("重命名")
+                .setTitle(R.string.dialog_rename_title)
                 .setView(et)
-                .setPositiveButton("确定", new DialogInterface.OnClickListener() {
+                .setPositiveButton(R.string.dialog_ok, new DialogInterface.OnClickListener() {
                     @Override public void onClick(DialogInterface d, int w) {
                         String n = et.getText().toString().trim();
                         if (n.length() == 0) return;
-                        ModelStore.rename(MainActivity.this, m.id, n, m.skin);
+                        ModelStore.rename(MainActivity.this, m.id, n, m.displaySkin(MainActivity.this));
                         buildModelList();
                     }
                 })
-                .setNegativeButton("取消", null)
+                .setNegativeButton(R.string.dialog_cancel, null)
                 .show();
     }
 
     private void deleteModel(final Model m) {
         new AlertDialog.Builder(this)
-                .setTitle("删除模型")
-                .setMessage("确定删除「" + m.name + "」？模型文件会一并移除。")
-                .setPositiveButton("删除", new DialogInterface.OnClickListener() {
+                .setTitle(R.string.dialog_delete_model_title)
+                .setMessage(getString(R.string.dialog_delete_model_msg, m.displayName(this)))
+                .setPositiveButton(R.string.dialog_delete, new DialogInterface.OnClickListener() {
                     @Override public void onClick(DialogInterface d, int w) {
                         ModelStore.remove(MainActivity.this, m.id);
                         if (m.id.equals(Prefs.getModel(MainActivity.this))) {
@@ -317,7 +596,7 @@ public class MainActivity extends Activity {
                         buildModelList();
                     }
                 })
-                .setNegativeButton("取消", null)
+                .setNegativeButton(R.string.dialog_cancel, null)
                 .show();
     }
 
@@ -347,14 +626,15 @@ public class MainActivity extends Activity {
     private void buildDrawer() {
         drawerContent.removeAllViews();
 
-        drawerContent.addView(drawerItem("下载模型", "从链接导入 Spine / Live2D 模型", new View.OnClickListener() {
+        drawerContent.addView(drawerItem(getString(R.string.drawer_import_title),
+                getString(R.string.drawer_import_sub), new View.OnClickListener() {
             @Override public void onClick(View v) { closeDrawer(); openImport(); }
         }));
 
         drawerContent.addView(drawerDivider());
-        drawerContent.addView(sectionLabel("显示"));
+        drawerContent.addView(sectionLabel(getString(R.string.section_display)));
 
-        addToggle("充满高度（武器大的角色更明显）", Prefs.getFillHeight(this),
+        addToggle(getString(R.string.toggle_fill_height), Prefs.getFillHeight(this),
                 new CompoundButton.OnCheckedChangeListener() {
             @Override public void onCheckedChanged(CompoundButton b, boolean v) {
                 Prefs.setFillHeight(MainActivity.this, v);
@@ -362,7 +642,7 @@ public class MainActivity extends Activity {
             }
         });
         // 实时显示最终窗口尺寸，避免「整体大小 × 基准」的乘法让人算不清
-        final TextView sizeHint = text("", 11, 0xFF8A8F9C, false);
+        final TextView sizeHint = text("", 11, Theme.muted(this), false);
         sizeHint.setPadding(dp(4), 0, dp(4), dp(2));
         drawerContent.addView(sizeHint);
         updateSizeHint(sizeHint);
@@ -371,12 +651,17 @@ public class MainActivity extends Activity {
         LinearLayout presets = new LinearLayout(this);
         presets.setOrientation(LinearLayout.HORIZONTAL);
         presets.setPadding(0, dp(2), 0, dp(4));
-        String[][] ps = {{"小", "180", "240"}, {"中", "240", "320"}, {"大", "300", "400"}, {"超大", "360", "480"}};
+        String[][] ps = {
+                {getString(R.string.preset_small), "180", "240"},
+                {getString(R.string.preset_medium), "240", "320"},
+                {getString(R.string.preset_large), "300", "400"},
+                {getString(R.string.preset_xlarge), "360", "480"}
+        };
         for (final String[] pv : ps) {
-            TextView btn = text(pv[0], 13, 0xFF3B6CFF, true);
+            TextView btn = text(pv[0], 13, Theme.accent(this), true);
             btn.setGravity(Gravity.CENTER);
             btn.setPadding(dp(4), dp(9), dp(4), dp(9));
-            btn.setBackground(roundRect(0xFFF2F5FF, 10, 0xFFD8E2FF));
+            btn.setBackground(roundRect(Theme.accentPressed(this), 10, Theme.accentLine(this)));
             LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
             blp.rightMargin = dp(8);
             btn.setLayoutParams(blp);
@@ -392,7 +677,7 @@ public class MainActivity extends Activity {
             presets.addView(btn);
         }
         drawerContent.addView(presets);
-        addSeekRow("整体大小", "×", 210, Math.round((Prefs.getScale(this) - 0.4f) * 100), 0.01f, 40f,
+        addSeekRow(getString(R.string.seek_scale), "×", 210, Math.round((Prefs.getScale(this) - 0.4f) * 100), 0.01f, 40f,
                 new SeekBar.OnSeekBarChangeListener() {
             @Override public void onProgressChanged(SeekBar sb, int p, boolean fromUser) {
                 if (fromUser) {
@@ -409,7 +694,7 @@ public class MainActivity extends Activity {
         });
 
         // 渲染窗口宽/高：0 表示跟随整体大小
-        addSeekRow("窗口宽度基准", "dp", 400, Prefs.getWinW(this), 1f, new SeekBar.OnSeekBarChangeListener() {
+        addSeekRow(getString(R.string.seek_win_w), "dp", 400, Prefs.getWinW(this), 1f, new SeekBar.OnSeekBarChangeListener() {
             @Override public void onProgressChanged(SeekBar sb, int p, boolean fromUser) {
                 if (fromUser) { Prefs.setWinW(MainActivity.this, p); updateSizeHint(sizeHint); }
             }
@@ -420,7 +705,7 @@ public class MainActivity extends Activity {
                 if (PetService.isRunning()) sendService(PetService.ACTION_RELOAD);
             }
         });
-        addSeekRow("窗口高度基准", "dp", 500, Prefs.getWinH(this), 1f, new SeekBar.OnSeekBarChangeListener() {
+        addSeekRow(getString(R.string.seek_win_h), "dp", 500, Prefs.getWinH(this), 1f, new SeekBar.OnSeekBarChangeListener() {
             @Override public void onProgressChanged(SeekBar sb, int p, boolean fromUser) {
                 if (fromUser) { Prefs.setWinH(MainActivity.this, p); updateSizeHint(sizeHint); }
             }
@@ -430,7 +715,7 @@ public class MainActivity extends Activity {
                 if (PetService.isRunning()) sendService(PetService.ACTION_RELOAD);
             }
         });
-        addSeekRow("不透明度", "%", 70, Math.round((Prefs.getOpacity(this) - 0.3f) * 100), 1f, 30f,
+        addSeekRow(getString(R.string.seek_opacity), "%", 70, Math.round((Prefs.getOpacity(this) - 0.3f) * 100), 1f, 30f,
                 new SeekBar.OnSeekBarChangeListener() {
             @Override public void onProgressChanged(SeekBar sb, int p, boolean fromUser) { }
             @Override public void onStartTrackingTouch(SeekBar sb) { }
@@ -441,19 +726,19 @@ public class MainActivity extends Activity {
         });
 
         drawerContent.addView(drawerDivider());
-        drawerContent.addView(sectionLabel("触摸"));
+        drawerContent.addView(sectionLabel(getString(R.string.section_touch)));
 
-        addToggle("独立触摸区（推荐）", Prefs.getHitLayer(this), new CompoundButton.OnCheckedChangeListener() {
+        addToggle(getString(R.string.toggle_hit_layer), Prefs.getHitLayer(this), new CompoundButton.OnCheckedChangeListener() {
             @Override public void onCheckedChanged(CompoundButton b, boolean v) {
                 Prefs.setHitLayer(MainActivity.this, v);
                 if (PetService.isRunning()) sendService(PetService.ACTION_RELOAD);
             }
         });
-        TextView hitHint = text("开启后渲染窗口不接收触摸，空白处不再挡住其他应用；\n只由下面比例决定的小窗口负责拖动与点击。", 11, 0xFF8A8F9C, false);
+        TextView hitHint = text(getString(R.string.hint_hit_layer), 11, Theme.muted(this), false);
         hitHint.setPadding(dp(4), 0, dp(4), dp(6));
         drawerContent.addView(hitHint);
 
-        addSeekRow("触摸区比例", "%", 75,
+        addSeekRow(getString(R.string.seek_hit_ratio), "%", 75,
                 Math.round((Prefs.getHitRatio(this) - 0.25f) * 100), 1f, 25f, new SeekBar.OnSeekBarChangeListener() {
             @Override public void onProgressChanged(SeekBar sb, int p, boolean fromUser) { }
             @Override public void onStartTrackingTouch(SeekBar sb) { }
@@ -462,7 +747,7 @@ public class MainActivity extends Activity {
                 if (PetService.isRunning()) sendService(PetService.ACTION_RELOAD);
             }
         });
-        addSeekRow("触摸区上下偏移", "%", 100, Math.round((Prefs.getHitOffsetY(this) + 0.5f) * 100), 1f, -50f,
+        addSeekRow(getString(R.string.seek_hit_offset), "%", 100, Math.round((Prefs.getHitOffsetY(this) + 0.5f) * 100), 1f, -50f,
                 new SeekBar.OnSeekBarChangeListener() {
             @Override public void onProgressChanged(SeekBar sb, int p, boolean fromUser) { }
             @Override public void onStartTrackingTouch(SeekBar sb) { }
@@ -472,7 +757,7 @@ public class MainActivity extends Activity {
             }
         });
 
-        addSeekRow("底部留白", "%", 35,
+        addSeekRow(getString(R.string.seek_pad_bottom), "%", 35,
                 Math.round(Prefs.getPadBottom(this) * 100), 1f, 0f,
                 new SeekBar.OnSeekBarChangeListener() {
             @Override public void onProgressChanged(SeekBar sb, int p, boolean fromUser) { }
@@ -482,14 +767,14 @@ public class MainActivity extends Activity {
                 if (PetService.isRunning()) sendService(PetService.ACTION_RELOAD);
             }
         });
-        TextView padHint = text("模型脚底离窗口底部的距离。\n如果腿被手机底部手势条盖住，把这个调大。", 11, 0xFF8A8F9C, false);
+        TextView padHint = text(getString(R.string.hint_pad_bottom), 11, Theme.muted(this), false);
         padHint.setPadding(dp(4), 0, dp(4), dp(6));
         drawerContent.addView(padHint);
 
         drawerContent.addView(drawerDivider());
-        drawerContent.addView(sectionLabel("Live2D"));
+        drawerContent.addView(sectionLabel(getString(R.string.section_live2d)));
 
-        addToggle("摄像头人脸追踪", Prefs.getFaceTrack(this), new CompoundButton.OnCheckedChangeListener() {
+        addToggle(getString(R.string.toggle_face_track), Prefs.getFaceTrack(this), new CompoundButton.OnCheckedChangeListener() {
             @Override public void onCheckedChanged(CompoundButton b, boolean v) {
                 if (v && !hasCameraPermission()) {
                     requestCamera();
@@ -500,13 +785,12 @@ public class MainActivity extends Activity {
                 if (PetService.isRunning()) sendService(PetService.ACTION_RELOAD);
             }
         });
-        TextView faceHint = text("需要摄像头权限。开启后头部转动、眨眼、张嘴会跟随你的表情（仅 Live2D 模型生效）",
-                11, 0xFF8A8F9C, false);
+        TextView faceHint = text(getString(R.string.hint_face_track), 11, Theme.muted(this), false);
         faceHint.setPadding(dp(4), 0, dp(4), dp(6));
         drawerContent.addView(faceHint);
 
         // 追踪灵敏度 / 增益 / 头部角度
-        addSeekRow("追踪灵敏度", "%", 90, Math.round((Prefs.getFaceSmooth(this) - 0.1f) * 100), 1f, 10f,
+        addSeekRow(getString(R.string.seek_face_smooth), "%", 90, Math.round((Prefs.getFaceSmooth(this) - 0.1f) * 100), 1f, 10f,
                 new SeekBar.OnSeekBarChangeListener() {
             @Override public void onProgressChanged(SeekBar sb, int p, boolean fromUser) { }
             @Override public void onStartTrackingTouch(SeekBar sb) { }
@@ -515,7 +799,7 @@ public class MainActivity extends Activity {
                 if (PetService.isRunning()) sendService(PetService.ACTION_RELOAD);
             }
         });
-        addSeekRow("表情幅度", "×", 220, Math.round((Prefs.getFaceGain(this) - 0.3f) * 100), 0.01f, 30f,
+        addSeekRow(getString(R.string.seek_face_gain), "×", 220, Math.round((Prefs.getFaceGain(this) - 0.3f) * 100), 0.01f, 30f,
                 new SeekBar.OnSeekBarChangeListener() {
             @Override public void onProgressChanged(SeekBar sb, int p, boolean fromUser) { }
             @Override public void onStartTrackingTouch(SeekBar sb) { }
@@ -524,7 +808,7 @@ public class MainActivity extends Activity {
                 if (PetService.isRunning()) sendService(PetService.ACTION_RELOAD);
             }
         });
-        addSeekRow("头部转动范围", "°", 50, Prefs.getFaceAngle(this) - 10, 1f, 10f,
+        addSeekRow(getString(R.string.seek_face_angle), "°", 50, Prefs.getFaceAngle(this) - 10, 1f, 10f,
                 new SeekBar.OnSeekBarChangeListener() {
             @Override public void onProgressChanged(SeekBar sb, int p, boolean fromUser) { }
             @Override public void onStartTrackingTouch(SeekBar sb) { }
@@ -533,7 +817,7 @@ public class MainActivity extends Activity {
                 if (PetService.isRunning()) sendService(PetService.ACTION_RELOAD);
             }
         });
-        addSeekRow("张嘴幅度", "×", 180, Math.round((Prefs.getMouthGain(this) - 0.2f) * 100), 0.01f, 20f,
+        addSeekRow(getString(R.string.seek_mouth_gain), "×", 180, Math.round((Prefs.getMouthGain(this) - 0.2f) * 100), 0.01f, 20f,
                 new SeekBar.OnSeekBarChangeListener() {
             @Override public void onProgressChanged(SeekBar sb, int p, boolean fromUser) { }
             @Override public void onStartTrackingTouch(SeekBar sb) { }
@@ -542,80 +826,233 @@ public class MainActivity extends Activity {
                 if (PetService.isRunning()) sendService(PetService.ACTION_RELOAD);
             }
         });
-        TextView mouthHint = text("不同模型的口型灵敏度差别很大。\nMao 这类需要调大，Hiyori 保持 1.0 即可。", 11, 0xFF8A8F9C, false);
+        TextView mouthHint = text(getString(R.string.hint_mouth_gain), 11, Theme.muted(this), false);
         mouthHint.setPadding(dp(4), 0, dp(4), dp(6));
         drawerContent.addView(mouthHint);
 
         drawerContent.addView(drawerDivider());
-        drawerContent.addView(sectionLabel("动作"));
-        addToggle("宽幅动作自动缩放", Prefs.getFitWide(this), new CompoundButton.OnCheckedChangeListener() {
+        drawerContent.addView(sectionLabel(getString(R.string.section_action)));
+        addToggle(getString(R.string.toggle_fit_wide), Prefs.getFitWide(this), new CompoundButton.OnCheckedChangeListener() {
             @Override public void onCheckedChanged(CompoundButton b, boolean v) {
                 Prefs.setFitWide(MainActivity.this, v);
                 if (PetService.isRunning()) sendService(PetService.ACTION_RELOAD);
             }
         });
-        TextView wideHint = text("部分模型（如成就之星/IX）有很宽的演出动作，\n宽度是平时的 4 倍。开启后会自动缩小以显示完整，\n关闭则保持原大小、两侧会被切掉。", 11, 0xFF8A8F9C, false);
+        TextView wideHint = text(getString(R.string.hint_fit_wide), 11, Theme.muted(this), false);
         wideHint.setPadding(dp(4), 0, dp(4), dp(6));
         drawerContent.addView(wideHint);
 
-        addToggle("窗口随动作调整", Prefs.getAutoResize(this), new CompoundButton.OnCheckedChangeListener() {
+        addToggle(getString(R.string.toggle_auto_resize), Prefs.getAutoResize(this), new CompoundButton.OnCheckedChangeListener() {
             @Override public void onCheckedChanged(CompoundButton b, boolean v) {
                 Prefs.setAutoResize(MainActivity.this, v);
                 if (PetService.isRunning()) sendService(PetService.ACTION_RELOAD);
             }
         });
-        TextView resizeHint = text("躺下、坐下等动作比待机宽。开启后窗口会跟着变宽，\n模型不会被挤在固定窗口里。关闭则窗口尺寸固定。", 11, 0xFF8A8F9C, false);
+        TextView resizeHint = text(getString(R.string.hint_auto_resize), 11, Theme.muted(this), false);
         resizeHint.setPadding(dp(4), 0, dp(4), dp(6));
         drawerContent.addView(resizeHint);
 
-        addToggle("允许在桌面走动", Prefs.getWalk(this), new CompoundButton.OnCheckedChangeListener() {
+        addToggle(getString(R.string.toggle_walk), Prefs.getWalk(this), new CompoundButton.OnCheckedChangeListener() {
             @Override public void onCheckedChanged(CompoundButton b, boolean v) {
                 Prefs.setWalk(MainActivity.this, v);
                 if (PetService.isRunning()) sendService(PetService.ACTION_RELOAD);
             }
         });
-        addToggle("允许坐下", Prefs.getSit(this), new CompoundButton.OnCheckedChangeListener() {
+        addToggle(getString(R.string.toggle_sit), Prefs.getSit(this), new CompoundButton.OnCheckedChangeListener() {
             @Override public void onCheckedChanged(CompoundButton b, boolean v) {
                 Prefs.setSit(MainActivity.this, v);
                 if (PetService.isRunning()) sendService(PetService.ACTION_RELOAD);
             }
         });
-        addToggle("允许睡觉", Prefs.getSleep(this), new CompoundButton.OnCheckedChangeListener() {
+        addToggle(getString(R.string.toggle_sleep), Prefs.getSleep(this), new CompoundButton.OnCheckedChangeListener() {
             @Override public void onCheckedChanged(CompoundButton b, boolean v) {
                 Prefs.setSleep(MainActivity.this, v);
                 if (PetService.isRunning()) sendService(PetService.ACTION_RELOAD);
             }
         });
-        addToggle("允许特殊动作", Prefs.getSpecial(this), new CompoundButton.OnCheckedChangeListener() {
+        addToggle(getString(R.string.toggle_special), Prefs.getSpecial(this), new CompoundButton.OnCheckedChangeListener() {
             @Override public void onCheckedChanged(CompoundButton b, boolean v) {
                 Prefs.setSpecial(MainActivity.this, v);
                 if (PetService.isRunning()) sendService(PetService.ACTION_RELOAD);
             }
         });
 
+        // ---------------------------------------------------------- 省电
         drawerContent.addView(drawerDivider());
-        drawerContent.addView(drawerItem("把桌宠放回中央", "重新启动后生效", new View.OnClickListener() {
+        drawerContent.addView(sectionLabel(getString(R.string.section_power)));
+
+        addToggle(getString(R.string.toggle_sleep_timer), Prefs.getSleepTimer(this), new CompoundButton.OnCheckedChangeListener() {
+            @Override public void onCheckedChanged(CompoundButton b, boolean v) {
+                Prefs.setSleepTimer(MainActivity.this, v);
+                if (PetService.isRunning()) sendService(PetService.ACTION_RELOAD);
+                buildDrawer();
+            }
+        });
+        TextView sleepHint = text(getString(R.string.hint_sleep_timer), 11, Theme.muted(this), false);
+        sleepHint.setPadding(dp(4), 0, dp(4), dp(6));
+        drawerContent.addView(sleepHint);
+
+        if (Prefs.getSleepTimer(this)) {
+            drawerContent.addView(drawerItem(getString(R.string.item_sleep_start),
+                    hhmm(Prefs.getSleepStart(this)), new View.OnClickListener() {
+                @Override public void onClick(View v) { pickTime(true); }
+            }));
+            drawerContent.addView(drawerItem(getString(R.string.item_sleep_end),
+                    hhmm(Prefs.getSleepEnd(this)), new View.OnClickListener() {
+                @Override public void onClick(View v) { pickTime(false); }
+            }));
+        }
+
+        // ---------------------------------------------------------- 语言
+        drawerContent.addView(drawerDivider());
+        drawerContent.addView(sectionLabel(getString(R.string.section_language)));
+        drawerContent.addView(drawerItem(getString(R.string.item_language),
+                Lang.displayName(this, Prefs.getLang(this)), new View.OnClickListener() {
+            @Override public void onClick(View v) { pickLanguage(); }
+        }));
+
+        // ---------------------------------------------------------- 其他
+        drawerContent.addView(drawerDivider());
+        drawerContent.addView(drawerItem(getString(R.string.item_reset_pos),
+                getString(R.string.item_reset_pos_sub), new View.OnClickListener() {
             @Override public void onClick(View v) {
                 Prefs.resetPos(MainActivity.this);
-                Toast.makeText(MainActivity.this, "已重置位置", Toast.LENGTH_SHORT).show();
+                Toast.makeText(MainActivity.this, R.string.toast_pos_reset, Toast.LENGTH_SHORT).show();
             }
         }));
 
-        drawerContent.addView(drawerItem("查看日志", "渲染出错时把这里的内容发给我", new View.OnClickListener() {
+        drawerContent.addView(drawerItem(getString(R.string.item_reset_all),
+                getString(R.string.item_reset_all_sub), new View.OnClickListener() {
+            @Override public void onClick(View v) { confirmResetAll(); }
+        }));
+
+        drawerContent.addView(drawerItem(getString(R.string.item_log),
+                getString(R.string.item_log_sub), new View.OnClickListener() {
             @Override public void onClick(View v) { showLog(); }
         }));
 
-        drawerContent.addView(drawerItem("检查更新", "当前 v" + Updater.currentVersion(this), new View.OnClickListener() {
+        drawerContent.addView(drawerItem(getString(R.string.item_update),
+                getString(R.string.item_update_sub, Updater.currentVersion(this)), new View.OnClickListener() {
             @Override public void onClick(View v) { manualCheckUpdate(); }
         }));
 
-        drawerContent.addView(drawerItem("关于", "AsterPets · AGPL-3.0-only", new View.OnClickListener() {
+        drawerContent.addView(drawerItem(getString(R.string.item_about),
+                getString(R.string.item_about_sub), new View.OnClickListener() {
             @Override public void onClick(View v) {
                 try {
                     startActivity(new Intent(MainActivity.this, AboutActivity.class));
                 } catch (Throwable t) { showAbout(); }
             }
         }));
+    }
+
+    // ------------------------------------------------------------ 新增设置项
+
+    /** 分钟数 -> HH:mm */
+    private static String hhmm(int min) {
+        int m = Math.max(0, Math.min(1439, min));
+        return String.format(java.util.Locale.US, "%02d:%02d", m / 60, m % 60);
+    }
+
+    /** 选时间（24 小时制 TimePicker） */
+    private void pickTime(final boolean isStart) {
+        int cur = isStart ? Prefs.getSleepStart(this) : Prefs.getSleepEnd(this);
+        android.widget.TimePicker tp = new android.widget.TimePicker(this);
+        tp.setIs24HourView(Boolean.TRUE);
+        tp.setCurrentHour(cur / 60);
+        tp.setCurrentMinute(cur % 60);
+
+        new AlertDialog.Builder(this)
+                .setTitle(isStart ? R.string.item_sleep_start : R.string.item_sleep_end)
+                .setView(tp)
+                .setPositiveButton(R.string.dialog_ok, new DialogInterface.OnClickListener() {
+                    @Override public void onClick(DialogInterface d, int w) {
+                        int v = tp.getCurrentHour() * 60 + tp.getCurrentMinute();
+                        if (isStart) Prefs.setSleepStart(MainActivity.this, v);
+                        else Prefs.setSleepEnd(MainActivity.this, v);
+                        if (Prefs.getSleepStart(MainActivity.this) == Prefs.getSleepEnd(MainActivity.this)) {
+                            Toast.makeText(MainActivity.this,
+                                    R.string.toast_sleep_range_invalid, Toast.LENGTH_SHORT).show();
+                        }
+                        buildDrawer();
+                        if (PetService.isRunning()) sendService(PetService.ACTION_RELOAD);
+                    }
+                })
+                .setNegativeButton(R.string.dialog_cancel, null)
+                .show();
+    }
+
+    /** 选语言，选完立刻重启界面生效 */
+    private void pickLanguage() {
+        final String[] tags = Lang.TAGS;
+        String[] names = new String[tags.length];
+        for (int i = 0; i < tags.length; i++) names[i] = Lang.displayName(this, tags[i]);
+
+        int checked = 0;
+        String cur = Prefs.getLang(this);
+        for (int i = 0; i < tags.length; i++) if (tags[i].equals(cur)) checked = i;
+
+        new AlertDialog.Builder(this)
+                .setTitle(R.string.item_language)
+                .setSingleChoiceItems(names, checked, new DialogInterface.OnClickListener() {
+                    @Override public void onClick(DialogInterface d, int which) {
+                        d.dismiss();
+                        String old = Prefs.getLang(MainActivity.this);
+                        String tag = tags[which];
+                        if (tag.equals(old == null ? "" : old)) return;
+                        Prefs.setLang(MainActivity.this, tag);
+                        // recreate() 会重新走 attachBaseContext，语言立即生效
+                        recreate();
+                    }
+                })
+                .setNegativeButton(R.string.dialog_cancel, null)
+                .show();
+    }
+
+    /** 重置全部设置 */
+    private void confirmResetAll() {
+        new AlertDialog.Builder(this)
+                .setTitle(R.string.dialog_reset_all_title)
+                .setMessage(R.string.dialog_reset_all_msg)
+                .setPositiveButton(R.string.dialog_reset, new DialogInterface.OnClickListener() {
+                    @Override public void onClick(DialogInterface d, int w) {
+                        Prefs.resetAll(MainActivity.this);
+                        buildDrawer();
+                        buildModelList();
+                        if (PetService.isRunning()) sendService(PetService.ACTION_RELOAD);
+                        Toast.makeText(MainActivity.this, R.string.toast_reset_done, Toast.LENGTH_SHORT).show();
+                    }
+                })
+                .setNegativeButton(R.string.dialog_cancel, null)
+                .show();
+    }
+
+    /** 启动时检查上次是否崩溃过 */
+    private void maybeShowCrash() {
+        if (isFinishing() || !CrashHandler.hasUnseen(this)) return;
+        final String text = CrashHandler.read(this);
+        if (text == null || text.length() == 0) return;
+        CrashHandler.markSeen(this);
+
+        String preview = text.length() > 1200 ? text.substring(0, 1200) + "\n…" : text;
+        new AlertDialog.Builder(this)
+                .setTitle(R.string.crash_title)
+                .setMessage(preview)
+                .setPositiveButton(R.string.crash_copy, new DialogInterface.OnClickListener() {
+                    @Override public void onClick(DialogInterface d, int w) {
+                        try {
+                            android.content.ClipboardManager cm =
+                                    (android.content.ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
+                            cm.setPrimaryClip(android.content.ClipData.newPlainText("AsterPets crash", text));
+                            Toast.makeText(MainActivity.this, R.string.crash_copied, Toast.LENGTH_SHORT).show();
+                        } catch (Throwable t) { }
+                    }
+                })
+                .setNeutralButton(R.string.crash_view_log, new DialogInterface.OnClickListener() {
+                    @Override public void onClick(DialogInterface d, int w) { showLog(); }
+                })
+                .setNegativeButton(R.string.dialog_close, null)
+                .show();
     }
 
     // ------------------------------------------------------------ 更新检查
@@ -633,16 +1070,16 @@ public class MainActivity extends Activity {
 
     /** 手动检查：无论结果都给反馈 */
     private void manualCheckUpdate() {
-        Toast.makeText(this, "正在检查更新…", Toast.LENGTH_SHORT).show();
+        Toast.makeText(this, R.string.toast_checking_update, Toast.LENGTH_SHORT).show();
         Updater.check(this, new Updater.Callback() {
             @Override public void onResult(final Updater.UpdateInfo info) {
                 if (isFinishing()) return;
                 if (info == null) {
                     new AlertDialog.Builder(MainActivity.this)
-                            .setTitle("已是最新版本")
-                            .setMessage("当前版本 v" + Updater.currentVersion(MainActivity.this)
-                                    + "，没有可用的更新。")
-                            .setPositiveButton("好", null)
+                            .setTitle(R.string.dialog_latest_title)
+                            .setMessage(getString(R.string.dialog_latest_msg,
+                                    Updater.currentVersion(MainActivity.this)))
+                            .setPositiveButton(R.string.dialog_got_it, null)
                             .show();
                     return;
                 }
@@ -662,8 +1099,8 @@ public class MainActivity extends Activity {
                 ? String.format(java.util.Locale.US, "（%.1f MB）", info.size / 1024.0 / 1024.0)
                 : "";
         StringBuilder msg = new StringBuilder();
-        msg.append("新版本：v").append(info.version).append(size).append("\n");
-        msg.append("当前版本：v").append(Updater.currentVersion(this)).append("\n\n");
+        msg.append(getString(R.string.update_new_version, info.version, size)).append("\n");
+        msg.append(getString(R.string.update_current_version, Updater.currentVersion(this))).append("\n\n");
         String notes = info.notes == null ? "" : info.notes.trim();
         if (notes.length() > 0) {
             // 去掉 Markdown 标题符号，保留纯文本便于阅读
@@ -675,21 +1112,21 @@ public class MainActivity extends Activity {
         }
 
         AlertDialog.Builder b = new AlertDialog.Builder(this)
-                .setTitle(auto ? "发现新版本" : "有可用更新")
+                .setTitle(auto ? R.string.update_found_title : R.string.update_available_title)
                 .setMessage(msg.toString())
-                .setPositiveButton("立即更新", new DialogInterface.OnClickListener() {
+                .setPositiveButton(R.string.btn_update_now, new DialogInterface.OnClickListener() {
                     @Override public void onClick(DialogInterface d, int w) {
                         Updater.openDownload(MainActivity.this, info);
                     }
                 })
-                .setNegativeButton("稍后", new DialogInterface.OnClickListener() {
+                .setNegativeButton(R.string.btn_later, new DialogInterface.OnClickListener() {
                     @Override public void onClick(DialogInterface d, int w) {
                         // 本次启动不再自动提示；下次打开会重新检查
                         skippedVersion = info.version;
                     }
                 });
         if (info.apkUrl == null) {
-            b.setNeutralButton("打开 Releases", new DialogInterface.OnClickListener() {
+            b.setNeutralButton(R.string.btn_open_releases, new DialogInterface.OnClickListener() {
                 @Override public void onClick(DialogInterface d, int w) {
                     Updater.openDownload(MainActivity.this, null);
                 }
@@ -698,7 +1135,7 @@ public class MainActivity extends Activity {
         b.show();
     }
 
-    /** 关于页面 */
+    /** 关于页面（AboutActivity 打不开时的兜底弹窗） */
     private void showAbout() {
         String ver = Updater.currentVersion(this);
         int code = 0;
@@ -708,19 +1145,16 @@ public class MainActivity extends Activity {
 
         String txt =
                 "AsterPets\n" +
-                "版本 " + ver + " (" + code + ")\n\n" +
-                "简约风格的 Android 桌面宠物，支持明日方舟 Spine 模型与 Live2D，\n" +
-                "可用摄像头人脸追踪驱动 Live2D 表情。\n\n" +
-                "开源协议：AGPL-3.0-only\n" +
-                "源码：github.com/Leiwanting/AsterPets\n\n" +
-                "模型资源版权归原权利人（鹰角网络、Live2D Inc.）所有，\n" +
-                "仅供学习交流，请勿商用。";
+                "v" + ver + " (" + code + ")\n\n" +
+                getString(R.string.about_desc) + "\n\n" +
+                "AGPL-3.0-only\n" +
+                "github.com/Leiwanting/AsterPets";
 
         new AlertDialog.Builder(this)
-                .setTitle("关于 AsterPets")
+                .setTitle(getString(R.string.about_title) + " AsterPets")
                 .setMessage(txt)
-                .setPositiveButton("关闭", null)
-                .setNeutralButton("查看源码", new DialogInterface.OnClickListener() {
+                .setPositiveButton(R.string.dialog_close, null)
+                .setNeutralButton(R.string.about_source, new DialogInterface.OnClickListener() {
                     @Override public void onClick(DialogInterface d, int w) {
                         try {
                             startActivity(new Intent(Intent.ACTION_VIEW,
@@ -735,10 +1169,10 @@ public class MainActivity extends Activity {
         LinearLayout row = new LinearLayout(this);
         row.setOrientation(LinearLayout.VERTICAL);
         row.setPadding(dp(8), dp(12), dp(8), dp(12));
-        row.setBackground(roundRect(0x00000000, 12, 0));
-        row.addView(text(title, 15, 0xFF14171F, true));
+        row.setBackground(roundRect(Theme.transparent(this), 12, 0));
+        row.addView(text(title, 15, Theme.ink(this), true));
         if (sub != null) {
-            TextView s = text(sub, 11, 0xFF8A8F9C, false);
+            TextView s = text(sub, 11, Theme.muted(this), false);
             s.setPadding(0, dp(3), 0, 0);
             row.addView(s);
         }
@@ -752,7 +1186,7 @@ public class MainActivity extends Activity {
                 ViewGroup.LayoutParams.MATCH_PARENT, dp(1));
         lp.topMargin = dp(8); lp.bottomMargin = dp(4);
         v.setLayoutParams(lp);
-        v.setBackgroundColor(0xFFE3E6EE);
+        v.setBackgroundColor(Theme.divider(this));
         return v;
     }
 
@@ -780,9 +1214,9 @@ public class MainActivity extends Activity {
         LinearLayout head = new LinearLayout(this);
         head.setOrientation(LinearLayout.HORIZONTAL);
         head.setGravity(Gravity.CENTER_VERTICAL);
-        TextView tvTitle = text(title, 14, 0xFF14171F, false);
+        TextView tvTitle = text(title, 14, Theme.ink(this), false);
         tvTitle.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-        final TextView tvVal = text("", 13, 0xFF3B6CFF, true);
+        final TextView tvVal = text("", 13, Theme.accent(this), true);
         head.addView(tvTitle);
         head.addView(tvVal);
         row.addView(head);
@@ -802,10 +1236,10 @@ public class MainActivity extends Activity {
         final EditText et = new EditText(this);
         et.setInputType(android.text.InputType.TYPE_CLASS_NUMBER | android.text.InputType.TYPE_NUMBER_FLAG_DECIMAL);
         et.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
-        et.setTextColor(0xFF14171F);
+        et.setTextColor(Theme.ink(this));
         et.setGravity(Gravity.CENTER);
         et.setPadding(dp(6), dp(6), dp(6), dp(6));
-        et.setBackground(roundRect(0xFFF7F8FC, 10, 0xFFE3E6EE));
+        et.setBackground(roundRect(Theme.field(this), 10, Theme.line(this)));
         LinearLayout.LayoutParams elp = new LinearLayout.LayoutParams(dp(66), dp(38));
         elp.leftMargin = dp(8);
         et.setLayoutParams(elp);
@@ -890,8 +1324,8 @@ public class MainActivity extends Activity {
         int fw = Math.round(w * sc), fh = Math.round(h * sc);
         float swDp = getResources().getDisplayMetrics().widthPixels
                 / getResources().getDisplayMetrics().density;
-        tv.setText("当前窗口 " + fw + "×" + fh + "dp（占屏宽 "
-                + Math.round(fw / swDp * 100) + "%）");
+        tv.setText(getString(R.string.hint_window_size, fw, fh,
+                Math.round(fw / swDp * 100)));
     }
 
     private static boolean isInt(float f) { return Math.abs(f - Math.round(f)) < 1e-6f; }
@@ -899,7 +1333,7 @@ public class MainActivity extends Activity {
     private void addToggle(String title, boolean checked, CompoundButton.OnCheckedChangeListener l) {
         CheckBox cb = new CheckBox(this);
         cb.setText(title);
-        cb.setTextColor(0xFF14171F);
+        cb.setTextColor(Theme.ink(this));
         cb.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
         cb.setChecked(checked);
         cb.setPadding(0, dp(4), 0, dp(4));
@@ -923,11 +1357,11 @@ public class MainActivity extends Activity {
             boolean ok = res.length > 0 && res[0] == android.content.pm.PackageManager.PERMISSION_GRANTED;
             if (ok) {
                 Prefs.setFaceTrack(this, true);
-                Toast.makeText(this, "已开启人脸追踪", Toast.LENGTH_SHORT).show();
+                Toast.makeText(this, R.string.toast_face_on, Toast.LENGTH_SHORT).show();
                 buildDrawer();
                 if (PetService.isRunning()) sendService(PetService.ACTION_RELOAD);
             } else {
-                Toast.makeText(this, "未获得摄像头权限", Toast.LENGTH_LONG).show();
+                Toast.makeText(this, R.string.perm_camera_denied, Toast.LENGTH_LONG).show();
             }
         }
     }
@@ -947,7 +1381,7 @@ public class MainActivity extends Activity {
         dlg.requestWindowFeature(android.view.Window.FEATURE_NO_TITLE);
         dlg.setCanceledOnTouchOutside(true);
 
-        final int BG = 0xFFFFFFFF, INK = 0xFF14171F, MUTE = 0xFF8A8F9C;
+        final int BG = Theme.card(this), INK = Theme.ink(this), MUTE = Theme.muted(this);
 
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
@@ -959,16 +1393,16 @@ public class MainActivity extends Activity {
         bar.setGravity(Gravity.CENTER_VERTICAL);
         bar.setPadding(dp(16), dp(12), dp(8), dp(8));
 
-        TextView title = text("运行日志", 17, INK, true);
+        TextView title = text(getString(R.string.log_title), 17, INK, true);
         title.setTypeface(Typeface.DEFAULT_BOLD);
         bar.addView(title, new LinearLayout.LayoutParams(0,
                 ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 
-        final TextView btnPause = text("暂停", 13, 0xFF2F6BFF, false);
+        final TextView btnPause = text(getString(R.string.log_pause), 13, Theme.accent(this), false);
         btnPause.setPadding(dp(10), dp(6), dp(10), dp(6));
         bar.addView(btnPause);
 
-        TextView btnClose = text("关闭", 13, MUTE, false);
+        TextView btnClose = text(getString(R.string.dialog_close), 13, MUTE, false);
         btnClose.setPadding(dp(10), dp(6), dp(10), dp(6));
         bar.addView(btnClose);
         root.addView(bar);
@@ -989,11 +1423,11 @@ public class MainActivity extends Activity {
         tv.setTextColor(INK);
         tv.setTextIsSelectable(true);
         tv.setPadding(dp(12), dp(4), dp(12), dp(12));
-        tv.setText("(加载中…)");
+        tv.setText(getString(R.string.log_loading));
 
         final android.widget.ScrollView sv = new android.widget.ScrollView(this);
         sv.addView(tv);
-        sv.setBackgroundColor(0xFFFAFBFC);
+        sv.setBackgroundColor(Theme.cardPressed(this));
         root.addView(sv, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
 
@@ -1004,8 +1438,8 @@ public class MainActivity extends Activity {
         btnPause.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) {
                 paused[0] = !paused[0];
-                btnPause.setText(paused[0] ? "继续" : "暂停");
-                btnPause.setTextColor(paused[0] ? 0xFFE05A2B : 0xFF2F6BFF);
+                btnPause.setText(paused[0] ? getString(R.string.log_resume) : getString(R.string.log_pause));
+                btnPause.setTextColor(paused[0] ? Theme.danger(MainActivity.this) : Theme.accent(MainActivity.this));
             }
         });
         btnClose.setOnClickListener(new View.OnClickListener() {
@@ -1027,7 +1461,7 @@ public class MainActivity extends Activity {
                             for (String ln : all.split("\n")) {
                                 if (ln.contains(mark)) sb.append(ln).append('\n');
                             }
-                            tv.setText(sb.length() == 0 ? "(该分类暂无日志)" : sb.toString());
+                            tv.setText(sb.length() == 0 ? getString(R.string.log_no_category) : sb.toString());
                         }
                         sv.post(new Runnable() {
                             @Override public void run() { sv.fullScroll(View.FOCUS_DOWN); }
@@ -1039,7 +1473,7 @@ public class MainActivity extends Activity {
 
         // 过滤 chips
         final String[][] TAGS = {
-                {"全部", null}, {"PET", "PET"}, {"JS", "JS"}, {"FACE", "FACE"},
+                {getString(R.string.log_all), null}, {"PET", "PET"}, {"JS", "JS"}, {"FACE", "FACE"},
                 {"SIZE", "SIZE"}, {"HTTP", "HTTP"}, {"ERR", "ERR"}
         };
         final List<TextView> chipViews = new ArrayList<TextView>();
@@ -1049,7 +1483,7 @@ public class MainActivity extends Activity {
             chip.setPadding(dp(12), dp(6), dp(12), dp(6));
             GradientDrawable bg = new GradientDrawable();
             bg.setCornerRadius(dp(14));
-            bg.setColor(i == 0 ? 0xFF2F6BFF : 0xFFEDF0F5);
+            bg.setColor(i == 0 ? Theme.accent(this) : Theme.divider(this));
             chip.setBackground(bg);
             chip.setOnClickListener(new View.OnClickListener() {
                 @Override public void onClick(View v) {
@@ -1059,7 +1493,7 @@ public class MainActivity extends Activity {
                         boolean on = (c2 == chip);
                         GradientDrawable g2 = new GradientDrawable();
                         g2.setCornerRadius(dp(14));
-                        g2.setColor(on ? 0xFF2F6BFF : 0xFFEDF0F5);
+                        g2.setColor(on ? Theme.accent(MainActivity.this) : Theme.divider(MainActivity.this));
                         c2.setBackground(g2);
                         c2.setTextColor(on ? 0xFFFFFFFF : INK);
                     }
@@ -1111,7 +1545,7 @@ public class MainActivity extends Activity {
         dlg.setContentView(root);
         android.view.Window w = dlg.getWindow();
         if (w != null) {
-            w.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(0xFFFFFFFF));
+            w.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(Theme.card(this)));
             android.util.DisplayMetrics dm = getResources().getDisplayMetrics();
             w.setLayout((int) (dm.widthPixels * 0.94f), (int) (dm.heightPixels * 0.82f));
         }
@@ -1162,12 +1596,12 @@ public class MainActivity extends Activity {
             if (u.length() > 0) urls.add(u);
         }
         if (urls.isEmpty()) {
-            Toast.makeText(this, "请先粘贴模型地址", Toast.LENGTH_SHORT).show();
+            Toast.makeText(this, R.string.import_need_url, Toast.LENGTH_SHORT).show();
             return;
         }
         for (String u : urls) {
             if (!u.startsWith("http://") && !u.startsWith("https://")) {
-                Toast.makeText(this, "地址需要以 http(s):// 开头", Toast.LENGTH_SHORT).show();
+                Toast.makeText(this, R.string.import_need_http, Toast.LENGTH_SHORT).show();
                 return;
             }
         }
@@ -1187,9 +1621,9 @@ public class MainActivity extends Activity {
                     if (total > 0) {
                         int pct = (int) (done * 100 / total);
                         importProgress.setProgress(pct);
-                        setImportStatus("下载中 " + (done / 1024) + " KB / " + (total / 1024) + " KB");
+                        setImportStatus(getString(R.string.import_download_progress, done / 1024, total / 1024));
                     } else {
-                        setImportStatus("下载中 " + (done / 1024) + " KB");
+                        setImportStatus(getString(R.string.import_download_progress_n, done / 1024));
                     }
                 }});
             }
@@ -1222,9 +1656,9 @@ public class MainActivity extends Activity {
             Intent it = new Intent(Intent.ACTION_GET_CONTENT);
             it.setType("*/*");
             it.addCategory(Intent.CATEGORY_OPENABLE);
-            startActivityForResult(Intent.createChooser(it, "选择模型压缩包"), REQ_PICK_FILE);
+            startActivityForResult(Intent.createChooser(it, getString(R.string.import_pick_title)), REQ_PICK_FILE);
         } catch (Throwable t) {
-            Toast.makeText(this, "无法打开文件选择器", Toast.LENGTH_SHORT).show();
+            Toast.makeText(this, R.string.import_no_picker, Toast.LENGTH_SHORT).show();
         }
     }
 
@@ -1232,7 +1666,7 @@ public class MainActivity extends Activity {
         super.onActivityResult(requestCode, resultCode, data);
         if (requestCode == REQ_OVERLAY) {
             if (hasOverlay()) sendService(PetService.ACTION_START);
-            else Toast.makeText(this, "未获得悬浮窗权限，桌宠无法显示", Toast.LENGTH_LONG).show();
+            else Toast.makeText(this, R.string.perm_overlay_needed, Toast.LENGTH_LONG).show();
             ui.postDelayed(new Runnable() { @Override public void run() { updateToggleButton(); } }, 700);
             return;
         }
@@ -1249,7 +1683,7 @@ public class MainActivity extends Activity {
         importProgress.setProgress(0);
         btnStartImport.setEnabled(false);
         btnStartImport.setAlpha(0.5f);
-        setImportStatus("读取文件…");
+        setImportStatus(getString(R.string.import_reading));
 
         new Thread(new Runnable() { @Override public void run() {
             File tmp = null;
@@ -1305,7 +1739,7 @@ public class MainActivity extends Activity {
                     importProgress.setVisibility(View.GONE);
                     btnStartImport.setEnabled(true);
                     btnStartImport.setAlpha(1f);
-                    setImportStatus("读取失败");
+                    setImportStatus(getString(R.string.import_read_failed));
                 }});
             } finally {
                 if (tmp != null) { }
@@ -1317,9 +1751,9 @@ public class MainActivity extends Activity {
 
     private void updateToggleButton() {
         boolean running = PetService.isRunning();
-        btnToggle.setText(running ? "停止桌宠" : "启动桌宠");
+        btnToggle.setText(running ? R.string.btn_stop_pet : R.string.btn_start_pet);
         btnToggle.setBackgroundResource(running ? R.drawable.bg_btn_ghost : R.drawable.bg_btn_primary);
-        btnToggle.setTextColor(running ? 0xFF14171F : 0xFFFFFFFF);
+        btnToggle.setTextColor(running ? Theme.ink(this) : 0xFFFFFFFF);
     }
 
     private boolean hasOverlay() {
@@ -1334,7 +1768,7 @@ public class MainActivity extends Activity {
             return;
         }
         if (!hasOverlay()) {
-            Toast.makeText(this, "需要「显示在其他应用上层」权限", Toast.LENGTH_LONG).show();
+            Toast.makeText(this, getString(R.string.perm_overlay_title), Toast.LENGTH_LONG).show();
             try {
                 startActivityForResult(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
                         Uri.parse("package:" + getPackageName())), REQ_OVERLAY);
@@ -1345,7 +1779,7 @@ public class MainActivity extends Activity {
             return;
         }
         sendService(PetService.ACTION_START);
-        Toast.makeText(this, "桌宠启动中…", Toast.LENGTH_SHORT).show();
+        Toast.makeText(this, R.string.btn_starting, Toast.LENGTH_SHORT).show();
         ui.postDelayed(new Runnable() { @Override public void run() { updateToggleButton(); } }, 800);
         ui.postDelayed(new Runnable() { @Override public void run() { updateToggleButton(); } }, 2200);
     }

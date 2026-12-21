@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  App 支持的语言列表。
+  API 33+ 会在系统设置里显示「应用语言」入口，可直接切换。
+  API 32 及以下忽略此文件，走 App 内的语言选择。
+-->
+<locale-config xmlns:android="http://schemas.android.com/apk/res/android">
+    <locale android:name="en" />
+    <locale android:name="zh-CN" />
+    <locale android:name="zh-TW" />
+    <locale android:name="ja" />
+</locale-config>

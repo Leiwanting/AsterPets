@@ -33,7 +33,7 @@
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="Aster"
+                    android:text="@string/app_name"
                     android:textColor="@color/ink"
                     android:textSize="28sp"
                     android:textStyle="bold" />
@@ -42,7 +42,7 @@
                     android:id="@+id/tvVersion"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="桌面宠物 · Alpha"
+                    android:text="@string/app_subtitle"
                     android:textColor="@color/muted"
                     android:textSize="12sp"
                     android:layout_marginTop="2dp" />
@@ -91,7 +91,7 @@
                 android:layout_width="0dp"
                 android:layout_height="52dp"
                 android:layout_weight="1"
-                android:text="启动桌宠"
+                android:text="@string/btn_start_pet"
                 android:textColor="#FFFFFF"
                 android:textSize="16sp"
                 android:textStyle="bold"
@@ -133,7 +133,7 @@
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
-                android:text="菜单"
+                android:text="@string/drawer_title"
                 android:textColor="@color/ink"
                 android:textSize="19sp"
                 android:textStyle="bold" />
@@ -183,7 +183,7 @@
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="下载模型"
+            android:text="@string/drawer_import_title"
             android:textColor="@color/ink"
             android:textSize="18sp"
             android:textStyle="bold" />
@@ -191,7 +191,7 @@
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="粘贴模型直链或压缩包地址（zip / 7z / rar / tar / tar.gz / tar.xz），多个地址每行一个"
+            android:text="@string/import_hint"
             android:textColor="@color/muted"
             android:textSize="12sp"
             android:layout_marginTop="4dp" />
@@ -239,7 +239,7 @@
                 android:id="@+id/btnPickFile"
                 android:layout_width="wrap_content"
                 android:layout_height="46dp"
-                android:text="本地文件"
+                android:text="@string/import_local_file"
                 android:textColor="@color/ink"
                 android:textSize="14sp"
                 android:gravity="center"
@@ -256,7 +256,7 @@
                 android:id="@+id/btnCancelImport"
                 android:layout_width="wrap_content"
                 android:layout_height="46dp"
-                android:text="取消"
+                android:text="@string/dialog_cancel"
                 android:textColor="@color/ink"
                 android:textSize="14sp"
                 android:gravity="center"
@@ -269,7 +269,7 @@
                 android:id="@+id/btnStartImport"
                 android:layout_width="wrap_content"
                 android:layout_height="46dp"
-                android:text="开始下载"
+                android:text="@string/import_start"
                 android:textColor="#FFFFFF"
                 android:textSize="14sp"
                 android:textStyle="bold"

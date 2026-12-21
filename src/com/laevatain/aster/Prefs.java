@@ -148,6 +148,73 @@ public final class Prefs {
     public static boolean getSpecial(Context c) { return sp(c).getBoolean("special", true); }
     public static void setSpecial(Context c, boolean v) { sp(c).edit().putBoolean("special", v).apply(); }
 
+    // ------------------------------------------------------------ 新增：语言
+
+    /**
+     * 界面语言。
+     *
+     * <p>空字符串表示跟随系统。写入具体语言标签（如 {@code zh-TW}）后，
+     * 由 {@link Lang#apply(Context)} 包装 Context 生效。
+     */
+    public static String getLang(Context c) { return sp(c).getString("lang", ""); }
+    public static void setLang(Context c, String v) {
+        sp(c).edit().putString("lang", v == null ? "" : v).apply();
+    }
+
+    // ------------------------------------------------------------ 新增：定时隐藏
+
+    /** 定时隐藏开关 */
+    public static boolean getSleepTimer(Context c) { return sp(c).getBoolean("sleep_timer", false); }
+    public static void setSleepTimer(Context c, boolean v) { sp(c).edit().putBoolean("sleep_timer", v).apply(); }
+
+    /** 隐藏开始时间，分钟数（0~1439） */
+    public static int getSleepStart(Context c) { return clampInt(sp(c).getInt("sleep_start", 23 * 60), 0, 1439); }
+    public static void setSleepStart(Context c, int v) { sp(c).edit().putInt("sleep_start", clampInt(v, 0, 1439)).apply(); }
+
+    /** 恢复时间，分钟数（0~1439） */
+    public static int getSleepEnd(Context c) { return clampInt(sp(c).getInt("sleep_end", 7 * 60), 0, 1439); }
+    public static void setSleepEnd(Context c, int v) { sp(c).edit().putInt("sleep_end", clampInt(v, 0, 1439)).apply(); }
+
+    // ------------------------------------------------------------ 新增：排序与搜索
+
+    /** 最近使用过的模型 id 列表，逗号分隔，最新的在最前 */
+    public static String getRecent(Context c) { return sp(c).getString("recent", ""); }
+    public static void setRecent(Context c, String v) {
+        sp(c).edit().putString("recent", v == null ? "" : v).apply();
+    }
+
+    /** 是否按最近使用排序 */
+    public static boolean getSortRecent(Context c) { return sp(c).getBoolean("sort_recent", false); }
+    public static void setSortRecent(Context c, boolean v) { sp(c).edit().putBoolean("sort_recent", v).apply(); }
+
+    // ------------------------------------------------------------ 新增：重置
+
+    /**
+     * 重置所有显示/触摸/动作设置。
+     *
+     * <p>刻意不动这些：
+     * <ul>
+     *   <li>{@code model} —— 用户选的模型</li>
+     *   <li>{@code pos_x/pos_y} —— 桌宠位置</li>
+     *   <li>{@code lang} —— 语言</li>
+     * </ul>
+     * 重置设置不该顺手把语言变回英文，也不该让桌宠跳回屏幕中央。
+     */
+    public static void resetAll(Context c) {
+        sp(c).edit()
+                .remove("scale").remove("win_w").remove("win_h")
+                .remove("hit_ratio").remove("hit_offset_y").remove("pad_bottom")
+                .remove("auto_resize").remove("fit_wide").remove("fill_height")
+                .remove("hit_layer").remove("opacity")
+                .remove("face_track").remove("face_smooth").remove("face_gain")
+                .remove("face_angle").remove("mouth_gain")
+                .remove("walk").remove("sit").remove("sleep").remove("special")
+                .remove("sort_recent")
+                .apply();
+    }
+
+    private static int clampInt(int v, int lo, int hi) { return Math.max(lo, Math.min(hi, v)); }
+
     public static int getPosX(Context c) { return sp(c).getInt("pos_x", Integer.MIN_VALUE); }
     public static int getPosY(Context c) { return sp(c).getInt("pos_y", Integer.MIN_VALUE); }
     public static void setPos(Context c, int x, int y) {

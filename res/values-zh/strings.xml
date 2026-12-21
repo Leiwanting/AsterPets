@@ -1,0 +1,249 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+
+    <string name="app_name">Aster桌宠</string>
+
+    <!-- ============================================================ 主界面 -->
+    <string name="app_subtitle">桌面宠物 · Alpha</string>
+    <string name="app_subtitle_ver">桌面宠物 · v%1$s</string>
+
+    <string name="section_builtin">内置模型</string>
+    <string name="section_imported">已导入 (%1$d)</string>
+    <string name="hint_import_empty">点右上角 ☰ →「下载模型」，粘贴模型地址或压缩包链接即可添加</string>
+    <string name="tag_builtin">内置</string>
+    <string name="tag_imported">导入</string>
+    <string name="toast_switching">正在切换到 %1$s</string>
+
+    <string name="btn_start_pet">启动桌宠</string>
+    <string name="btn_stop_pet">停止桌宠</string>
+    <string name="btn_starting">桌宠启动中…</string>
+
+    <!-- ============================================================ 模型操作 -->
+    <string name="action_rename">重命名</string>
+    <string name="action_regen_preview">重新生成预览图</string>
+    <string name="action_delete">删除</string>
+    <string name="toast_generating_preview">正在生成预览图…</string>
+    <string name="dialog_rename_title">重命名</string>
+    <string name="dialog_ok">确定</string>
+    <string name="dialog_cancel">取消</string>
+    <string name="dialog_delete">删除</string>
+    <string name="dialog_close">关闭</string>
+    <string name="dialog_delete_model_title">删除模型</string>
+    <string name="dialog_delete_model_msg">确定删除「%1$s」？模型文件会一并移除。</string>
+    <string name="hint_search">搜索模型</string>
+
+    <!-- ============================================================ 抽屉 -->
+    <string name="drawer_title">菜单</string>
+    <string name="drawer_import_title">下载模型</string>
+    <string name="drawer_import_sub">从链接导入 Spine / Live2D 模型</string>
+
+    <string name="section_display">显示</string>
+    <string name="toggle_fill_height">充满高度（武器大的角色更明显）</string>
+    <string name="hint_window_size">当前窗口 %1$d×%2$d dp（占屏宽 %3$d%%）</string>
+    <string name="preset_small">小</string>
+    <string name="preset_medium">中</string>
+    <string name="preset_large">大</string>
+    <string name="preset_xlarge">超大</string>
+    <string name="seek_scale">整体大小</string>
+    <string name="seek_win_w">窗口宽度基准</string>
+    <string name="seek_win_h">窗口高度基准</string>
+    <string name="seek_opacity">不透明度</string>
+
+    <string name="section_touch">触摸</string>
+    <string name="toggle_hit_layer">独立触摸区（推荐）</string>
+    <string name="hint_hit_layer">开启后渲染窗口不接收触摸，空白处不再挡住其他应用；\n只由下面比例决定的小窗口负责拖动与点击。</string>
+    <string name="seek_hit_ratio">触摸区比例</string>
+    <string name="seek_hit_offset">触摸区上下偏移</string>
+    <string name="seek_pad_bottom">底部留白</string>
+    <string name="hint_pad_bottom">模型脚底离窗口底部的距离。\n如果腿被手机底部手势条盖住，把这个调大。</string>
+
+    <string name="section_live2d">Live2D</string>
+    <string name="toggle_face_track">摄像头人脸追踪</string>
+    <string name="hint_face_track">需要摄像头权限。开启后头部转动、眨眼、张嘴会跟随你的表情（仅 Live2D 模型生效）</string>
+    <string name="seek_face_smooth">追踪灵敏度</string>
+    <string name="seek_face_gain">表情幅度</string>
+    <string name="seek_face_angle">头部转动范围</string>
+    <string name="seek_mouth_gain">张嘴幅度</string>
+    <string name="hint_mouth_gain">不同模型的口型灵敏度差别很大。\nMao 这类需要调大，Hiyori 保持 1.0 即可。</string>
+
+    <string name="section_action">动作</string>
+    <string name="toggle_fit_wide">宽幅动作自动缩放</string>
+    <string name="hint_fit_wide">部分模型（如成就之星/IX）有很宽的演出动作，\n宽度是平时的 4 倍。开启后会自动缩小以显示完整，\n关闭则保持原大小、两侧会被切掉。</string>
+    <string name="toggle_auto_resize">窗口随动作调整</string>
+    <string name="hint_auto_resize">躺下、坐下等动作比待机宽。开启后窗口会跟着变宽，\n模型不会被挤在固定窗口里。关闭则窗口尺寸固定。</string>
+    <string name="toggle_walk">允许在桌面走动</string>
+    <string name="toggle_sit">允许坐下</string>
+    <string name="toggle_sleep">允许睡觉</string>
+    <string name="toggle_special">允许特殊动作</string>
+
+    <string name="item_reset_pos">把桌宠放回中央</string>
+    <string name="item_reset_pos_sub">重新启动后生效</string>
+    <string name="toast_pos_reset">已重置位置</string>
+    <string name="item_reset_all">重置所有设置</string>
+    <string name="item_reset_all_sub">恢复显示、触摸与动作的默认值</string>
+    <string name="dialog_reset_all_title">重置所有设置</string>
+    <string name="dialog_reset_all_msg">显示、触摸与动作设置会恢复默认值。已导入的模型不受影响。</string>
+    <string name="dialog_reset">重置</string>
+    <string name="toast_reset_done">设置已恢复默认</string>
+
+    <string name="section_power">省电</string>
+    <string name="toggle_sleep_timer">定时自动隐藏</string>
+    <string name="hint_sleep_timer">在选定的时间段内隐藏桌宠，避免夜间打扰。</string>
+    <string name="item_sleep_start">隐藏开始</string>
+    <string name="item_sleep_end">恢复时间</string>
+    <string name="toast_sleep_range_invalid">开始与结束时间不能相同</string>
+
+    <string name="section_language">语言</string>
+    <string name="item_language">语言</string>
+    <string name="lang_system">跟随系统</string>
+
+    <string name="item_log">查看日志</string>
+    <string name="item_log_sub">渲染出错时把这里的内容发给我</string>
+    <string name="item_update">检查更新</string>
+    <string name="item_update_sub">当前 v%1$s</string>
+    <string name="item_about">关于</string>
+    <string name="item_about_sub">AsterPets · AGPL-3.0-only</string>
+
+    <!-- ============================================================ 更新 -->
+    <string name="toast_checking_update">正在检查更新…</string>
+    <string name="dialog_latest_title">已是最新版本</string>
+    <string name="dialog_latest_msg">当前版本 v%1$s，没有可用的更新。</string>
+    <string name="dialog_got_it">好</string>
+    <string name="update_new_version">新版本：v%1$s%2$s</string>
+    <string name="update_current_version">当前版本：v%1$s</string>
+    <string name="update_found_title">发现新版本</string>
+    <string name="update_available_title">有可用更新</string>
+    <string name="update_size">（%.1f MB）</string>
+    <string name="btn_update_now">立即更新</string>
+    <string name="btn_later">稍后</string>
+    <string name="btn_open_releases">打开 Releases</string>
+    <string name="err_open_browser">无法打开浏览器，请手动访问 GitHub Releases</string>
+
+    <!-- ============================================================ 导入 -->
+    <string name="import_need_url">请先粘贴模型地址</string>
+    <string name="import_need_http">地址需要以 http(s):// 开头</string>
+    <string name="import_downloading">下载中 %1$s</string>
+    <string name="import_pick_file">选择模型压缩包</string>
+    <string name="import_no_picker">无法打开文件选择器</string>
+    <string name="import_reading">读取文件…</string>
+    <string name="import_read_failed">读取失败</string>
+    <string name="import_cancelling">正在取消…</string>
+
+    <!-- ============================================================ 权限 / 提示 -->
+    <string name="perm_overlay_needed">未获得悬浮窗权限，桌宠无法显示</string>
+    <string name="perm_overlay_title">需要「显示在其他应用上层」权限</string>
+    <string name="perm_camera_denied">未获得摄像头权限</string>
+    <string name="toast_face_on">已开启人脸追踪</string>
+
+    <!-- ============================================================ 日志 -->
+    <string name="log_title">运行日志</string>
+    <string name="log_loading">(加载中…)</string>
+    <string name="log_empty">(暂无日志)</string>
+    <string name="log_read_failed">(读取失败: %1$s)</string>
+    <string name="log_pause">暂停</string>
+    <string name="log_resume">继续</string>
+    <string name="log_all">全部</string>
+    <string name="log_no_category">(该分类暂无日志)</string>
+
+    <!-- ============================================================ 关于 -->
+    <string name="about_title">关于</string>
+    <string name="about_back">返回</string>
+    <string name="about_desc">简约风格的 Android 桌面宠物\n支持明日方舟 Spine 模型与 Live2D</string>
+    <string name="about_check_update">检查更新</string>
+    <string name="about_changelog">更新日志</string>
+    <string name="about_section_project">项目</string>
+    <string name="about_section_opensource">开源</string>
+    <string name="about_source">源代码</string>
+    <string name="about_homepage">项目主页</string>
+    <string name="about_issues">问题反馈</string>
+    <string name="about_contributing">贡献指南</string>
+    <string name="about_thanks">致谢</string>
+    <string name="about_license">AGPL-3.0 许可证</string>
+    <string name="about_third_party">第三方许可证</string>
+    <string name="about_qq_group">QQ 群</string>
+    <string name="about_qq_hint">点击查看群号</string>
+    <string name="about_qq_dialog_title">QQ 交流群</string>
+    <string name="about_qq_dialog_msg">群号：%1$s\n\n可在 QQ 里搜索群号加入，或点「复制群号」。</string>
+    <string name="about_copy_qq">复制群号</string>
+    <string name="about_copied">已复制 %1$s</string>
+    <string name="about_copy_failed">复制失败，请手动记录</string>
+    <string name="about_open_failed">无法打开链接</string>
+    <string name="about_view_details">查看详情</string>
+    <string name="about_footer">Copyright © 2025 Laevatain\nAGPL-3.0-only</string>
+    <string name="about_new_version_title">发现新版本 v%1$s</string>
+    <string name="about_update_msg">当前 v%1$s  →  v%2$s%3$s\n\n%4$s</string>
+    <string name="about_thanks_body">本项目的实现离不开这些开源项目：\n\n· spine-webgl — Spine 3.8 WebGL 运行时\n· PixiJS 6.5 — 2D 渲染引擎\n· Live2D Cubism SDK 5.1 — Live2D 运行时\n· pixi-live2d-display — Live2D 与 Pixi 的桥接\n· MediaPipe FaceLandmarker — 人脸关键点检测\n· Apache Commons Compress — 解压 zip/7z/tar\n· junrar — RAR / RAR5 解压\n· XZ for Java — xz 解压\n\n模型资源来自明日方舟，版权归鹰角网络所有。</string>
+    <string name="about_third_party_body">spine-webgl — Spine Runtimes License\nPixiJS — MIT License\nLive2D Cubism SDK — Live2D Proprietary Software License\npixi-live2d-display — MIT License\nMediaPipe — Apache License 2.0\nApache Commons Compress — Apache License 2.0\njunrar — UnRAR License\nXZ for Java — Public Domain\nslf4j — MIT License\n\n完整许可证文本见仓库 THIRD-PARTY.md。</string>
+
+    <!-- ============================================================ 通知 / 服务 -->
+    <string name="notif_channel">桌宠运行中</string>
+    <string name="notif_channel_desc">保持桌宠在桌面上显示</string>
+    <string name="notif_title">Aster桌宠运行中</string>
+    <string name="notif_text">点按可关闭桌宠</string>
+    <string name="notif_stop">关闭桌宠</string>
+
+    <string name="err_start_pet">启动桌宠失败: %1$s</string>
+    <string name="err_model_read">模型文件读取失败</string>
+    <string name="err_render">渲染出错: %1$s</string>
+    <string name="err_write_model_dir">无法写入模型目录</string>
+
+    <!-- ============================================================ 模型名 -->
+    <string name="model_wisadel">维什戴尔</string>
+    <string name="model_amiya">阿米娅</string>
+    <string name="model_chen">陈</string>
+    <string name="model_kaltsit">凯尔希</string>
+    <string name="model_ptilopsis">白面鸮</string>
+    <string name="model_miku">初音未来</string>
+    <string name="model_hiyori">Hiyori</string>
+    <string name="model_mao">Mao</string>
+
+    <string name="skin_default">默认服装</string>
+    <string name="skin_wisadel_2">忒斯特收藏/XV</string>
+    <string name="skin_wisadel_3">成就之星/IX</string>
+    <string name="skin_wisadel_4">动态立绘</string>
+    <string name="skin_wisadel_5">动态立绘 · 忒斯特收藏/XV</string>
+    <string name="skin_amiya_2">见习联结者</string>
+    <string name="skin_ptilopsis_2">见习联结者</string>
+    <string name="skin_ptilopsis_3">幽静</string>
+    <string name="skin_l2d_demo">Live2D 示例</string>
+    <string name="skin_l2d_catgirl">Live2D 猫娘</string>
+
+    <!-- ============================================================ 导入面板 -->
+    <string name="import_hint">粘贴模型直链或压缩包地址（zip / 7z / rar / tar / tar.gz / tar.xz），多个地址每行一个</string>
+    <string name="import_local_file">本地文件</string>
+    <string name="import_start">开始下载</string>
+    <string name="import_download_progress">下载中 %1$d KB / %2$d KB</string>
+    <string name="import_download_progress_n">下载中 %1$d KB</string>
+    <string name="import_downloading_n">下载中 (%1$d/%2$d)</string>
+    <string name="import_extracting">解压中…</string>
+    <string name="import_detecting">识别模型…</string>
+    <string name="import_installing">安装中…</string>
+    <string name="import_no_model_in_zip">压缩包里没有找到可用的模型（需要 .skel/.atlas/.png 或 *.model3.json）</string>
+    <string name="import_no_model">没有找到可用模型</string>
+    <string name="import_install_failed">安装失败（无法写入模型目录）</string>
+    <string name="import_failed">安装失败</string>
+    <string name="import_ok">成功导入 %1$d 个模型</string>
+    <string name="import_fail_detail">导入失败: %1$s</string>
+    <string name="import_no_url">没有可下载的地址</string>
+    <string name="import_cancelled">已取消</string>
+    <string name="import_download_failed">下载失败: %1$s</string>
+    <string name="import_mirrors_failed">所有镜像均失败（原地址: %1$s）</string>
+    <string name="import_exists">已存在</string>
+    <string name="import_done">下载完成</string>
+    <string name="import_pick_title">选择模型压缩包</string>
+    <string name="imported_skin">导入模型</string>
+    <string name="crash_title">⚠️ 崩溃记录</string>
+    <string name="crash_copy">复制</string>
+    <string name="crash_copied">已复制</string>
+    <string name="crash_view_log">查看日志</string>
+    <string name="crash_log_line">应用崩溃，详情见「查看日志 → CRASH」</string>
+    <string name="clip_qq_label">QQ群号</string>
+
+    <string name="action_manage">管理</string>
+    <string name="sort_recent_on">最近优先</string>
+    <string name="sort_recent_off">按最近排序</string>
+    <string name="dialog_batch_title">管理已导入模型</string>
+    <string name="dialog_batch_delete">删除选中</string>
+    <string name="toast_batch_deleted">已删除 %1$d 个模型</string>
+
+</resources>
