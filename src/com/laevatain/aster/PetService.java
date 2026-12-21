@@ -753,7 +753,7 @@ public class PetService extends Service {
         if (Build.VERSION.SDK_INT >= 26) b = new Notification.Builder(this, CHANNEL_ID);
         else b = new Notification.Builder(this);
         b.setSmallIcon(android.R.drawable.ic_menu_compass)
-         .setContentTitle("Aster 桌宠运行中")
+         .setContentTitle("Aster桌宠运行中")
          .setContentText("点按可关闭桌宠")
          .setOngoing(true);
         if (Build.VERSION.SDK_INT >= 23) {

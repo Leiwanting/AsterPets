@@ -54,6 +54,9 @@ public class MainActivity extends Activity {
     private EditText urlInput;
     private ProgressBar importProgress;
 
+    /** 用户点了「稍后」的版本，本次运行期间不再自动提示 */
+    private String skippedVersion = null;
+
     private boolean importRunning = false;
     private volatile boolean importCancel = false;
 
@@ -98,6 +101,9 @@ public class MainActivity extends Activity {
         btnMenu.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) { openDrawer(); }
         });
+
+        // 启动后延迟检查更新，避免和首屏渲染抢资源
+        ui.postDelayed(new Runnable() { @Override public void run() { autoCheckUpdate(); } }, 1200);
         btnCloseDrawer.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) { closeDrawer(); }
         });
@@ -598,6 +604,127 @@ public class MainActivity extends Activity {
         drawerContent.addView(drawerItem("查看日志", "渲染出错时把这里的内容发给我", new View.OnClickListener() {
             @Override public void onClick(View v) { showLog(); }
         }));
+
+        drawerContent.addView(drawerItem("检查更新", "当前 v" + Updater.currentVersion(this), new View.OnClickListener() {
+            @Override public void onClick(View v) { manualCheckUpdate(); }
+        }));
+
+        drawerContent.addView(drawerItem("关于", "AsterPets · AGPL-3.0-only", new View.OnClickListener() {
+            @Override public void onClick(View v) { showAbout(); }
+        }));
+    }
+
+    // ------------------------------------------------------------ 更新检查
+
+    /** 启动时自动检查：有新版本才弹窗，无更新或失败静默 */
+    private void autoCheckUpdate() {
+        Updater.check(this, new Updater.Callback() {
+            @Override public void onResult(final Updater.UpdateInfo info) {
+                if (isFinishing() || info == null) return;
+                if (info.version != null && info.version.equals(skippedVersion)) return;
+                showUpdateDialog(info, true);
+            }
+        });
+    }
+
+    /** 手动检查：无论结果都给反馈 */
+    private void manualCheckUpdate() {
+        Toast.makeText(this, "正在检查更新…", Toast.LENGTH_SHORT).show();
+        Updater.check(this, new Updater.Callback() {
+            @Override public void onResult(final Updater.UpdateInfo info) {
+                if (isFinishing()) return;
+                if (info == null) {
+                    new AlertDialog.Builder(MainActivity.this)
+                            .setTitle("已是最新版本")
+                            .setMessage("当前版本 v" + Updater.currentVersion(MainActivity.this)
+                                    + "，没有可用的更新。")
+                            .setPositiveButton("好", null)
+                            .show();
+                    return;
+                }
+                showUpdateDialog(info, false);
+            }
+        });
+    }
+
+    /**
+     * 更新提示。
+     *
+     * @param silentWhenNoUpdate 自动检查时为 true（无更新不打扰），
+     *                           这里只在有新版本时才会被调用
+     */
+    private void showUpdateDialog(final Updater.UpdateInfo info, boolean auto) {
+        String size = info.size > 0
+                ? String.format(java.util.Locale.US, "（%.1f MB）", info.size / 1024.0 / 1024.0)
+                : "";
+        StringBuilder msg = new StringBuilder();
+        msg.append("新版本：v").append(info.version).append(size).append("\n");
+        msg.append("当前版本：v").append(Updater.currentVersion(this)).append("\n\n");
+        String notes = info.notes == null ? "" : info.notes.trim();
+        if (notes.length() > 0) {
+            // 去掉 Markdown 标题符号，保留纯文本便于阅读
+            notes = notes.replaceAll("(?m)^#{1,6}\\s*", "")
+                         .replaceAll("\\*\\*", "")
+                         .replaceAll("(?m)^[-*]\\s+", "· ");
+            if (notes.length() > 600) notes = notes.substring(0, 600) + "…";
+            msg.append(notes);
+        }
+
+        AlertDialog.Builder b = new AlertDialog.Builder(this)
+                .setTitle(auto ? "发现新版本" : "有可用更新")
+                .setMessage(msg.toString())
+                .setPositiveButton("立即更新", new DialogInterface.OnClickListener() {
+                    @Override public void onClick(DialogInterface d, int w) {
+                        Updater.openDownload(MainActivity.this, info);
+                    }
+                })
+                .setNegativeButton("稍后", new DialogInterface.OnClickListener() {
+                    @Override public void onClick(DialogInterface d, int w) {
+                        // 本次启动不再自动提示；下次打开会重新检查
+                        skippedVersion = info.version;
+                    }
+                });
+        if (info.apkUrl == null) {
+            b.setNeutralButton("打开 Releases", new DialogInterface.OnClickListener() {
+                @Override public void onClick(DialogInterface d, int w) {
+                    Updater.openDownload(MainActivity.this, null);
+                }
+            });
+        }
+        b.show();
+    }
+
+    /** 关于页面 */
+    private void showAbout() {
+        String ver = Updater.currentVersion(this);
+        int code = 0;
+        try {
+            code = getPackageManager().getPackageInfo(getPackageName(), 0).versionCode;
+        } catch (Throwable t) { }
+
+        String txt =
+                "AsterPets\n" +
+                "版本 " + ver + " (" + code + ")\n\n" +
+                "简约风格的 Android 桌面宠物，支持明日方舟 Spine 模型与 Live2D，\n" +
+                "可用摄像头人脸追踪驱动 Live2D 表情。\n\n" +
+                "开源协议：AGPL-3.0-only\n" +
+                "源码：github.com/Leiwanting/AsterPets\n\n" +
+                "模型资源版权归原权利人（鹰角网络、Live2D Inc.）所有，\n" +
+                "仅供学习交流，请勿商用。";
+
+        new AlertDialog.Builder(this)
+                .setTitle("关于 AsterPets")
+                .setMessage(txt)
+                .setPositiveButton("关闭", null)
+                .setNeutralButton("查看源码", new DialogInterface.OnClickListener() {
+                    @Override public void onClick(DialogInterface d, int w) {
+                        try {
+                            startActivity(new Intent(Intent.ACTION_VIEW,
+                                    Uri.parse("https://github.com/Leiwanting/AsterPets")));
+                        } catch (Throwable t) { }
+                    }
+                })
+                .show();
     }
 
     private View drawerItem(String title, String sub, View.OnClickListener l) {
