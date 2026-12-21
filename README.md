@@ -308,6 +308,15 @@ getIdentifier("navigation_bar_height", "dimen", "android")
 
 目前镜像了 `DYXDQ/arkpets-lite` 的白面鸮 3 个皮肤。目录结构与 GitHub 保持一致（`res/Ptilopsis/{1,2,3}`），App 替换域名即可直接访问。
 
+> **⚠️ 仓库必须是公开的**
+>
+> Gitee 的 raw 链接对私有仓库无效：匿名请求会 404，App 的镜像回退会直接跳到 jsDelivr。
+> 如果你 fork 了这个项目，记得在 **仓库设置 → 基本信息 → 是否开源** 里选「公开」。
+>
+> 另外 Gitee 现在会把 `/raw/` 请求 **302 重定向**到 `raw.giteeusercontent.com`（带签名 URL）。
+> App 的下载器已开启 `setInstanceFollowRedirects(true)`，实测 `Range` 头能正确透传，
+> 返回 206 且字节数正确，续传不受影响。
+
 ## 交流
 
 | 平台 | 地址 |
