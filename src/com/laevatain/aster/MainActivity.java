@@ -610,7 +610,11 @@ public class MainActivity extends Activity {
         }));
 
         drawerContent.addView(drawerItem("关于", "AsterPets · AGPL-3.0-only", new View.OnClickListener() {
-            @Override public void onClick(View v) { showAbout(); }
+            @Override public void onClick(View v) {
+                try {
+                    startActivity(new Intent(MainActivity.this, AboutActivity.class));
+                } catch (Throwable t) { showAbout(); }
+            }
         }));
     }
 
