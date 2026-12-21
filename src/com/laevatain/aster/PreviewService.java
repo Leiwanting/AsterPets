@@ -304,7 +304,15 @@ public class PreviewService extends Service {
             Canvas cv = new Canvas(out);
             Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
             p.setFilterBitmap(true);
-            float s = Math.min(160f / trimmed.getWidth(), 200f / trimmed.getHeight());
+            /*
+             * 缩放系数上限 1.0 —— 只缩小，绝不放大。
+             *
+             * 原来没有上限，模型如果本来就小于 160x200（离屏渲染时
+             * 窗口 320x400dp、骨架又自带缩放），会被硬拉大，
+             * 结果就是锯齿明显、糊成一团。放大不增加任何信息量，
+             * 只会让卡片里的缩略图更难看。
+             */
+            float s = Math.min(Math.min(160f / trimmed.getWidth(), 200f / trimmed.getHeight()), 1.0f);
             float dw = trimmed.getWidth() * s, dh = trimmed.getHeight() * s;
             float l = (160 - dw) / 2f, t = (200 - dh) / 2f;
             cv.drawBitmap(trimmed, null, new RectF(l, t, l + dw, t + dh), p);
