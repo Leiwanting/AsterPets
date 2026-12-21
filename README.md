@@ -9,7 +9,7 @@
 </p>
 
 <p align="center">
-  <sub>主界面与桌宠 · 内置模型 · 显示与触摸设置</sub>
+  <sub>内置模型列表 · 内置 + 已导入分组 · 显示与触摸设置</sub>
 </p>
 
 <p align="center">
