@@ -9,7 +9,7 @@
     <string name="app_name">Aster</string>
 
     <!-- ============================================================ 主界面 -->
-    <string name="app_subtitle">Desktop Pet · Alpha</string>
+    <string name="app_subtitle">Desktop Pet</string>
     <string name="app_subtitle_ver">Desktop Pet · v%1$s</string>
 
     <string name="section_builtin">Built-in models</string>

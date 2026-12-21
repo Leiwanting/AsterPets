@@ -35,11 +35,11 @@
 
 ```bash
 bash tools/fetch-deps.sh   # 下载依赖
-echo "0.9.0-alpha.23" > VERSION
+echo "1.0.0" > VERSION
 bash build.sh
 ```
 
-产物在 `build/Aster-v0.9.0-alpha.23.apk`。
+产物在 `build/Aster-v1.0.0.apk`。
 
 ### 代码结构
 

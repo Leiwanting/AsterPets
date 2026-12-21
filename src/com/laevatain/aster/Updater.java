@@ -38,8 +38,8 @@ public final class Updater {
     }
 
     public static class UpdateInfo {
-        public String tag;          // v0.9.0-alpha.21
-        public String version;      // 0.9.0-alpha.21
+        public String tag;          // v1.0.0 / v1.1.0-alpha.2
+        public String version;      // 1.0.0  / 1.1.0-alpha.2
         public String notes;        // Release 说明
         public String apkUrl;       // APK 直链，可能为 null
         public long size;
@@ -123,8 +123,8 @@ public final class Updater {
     /**
      * 版本比较。
      *
-     * 支持 0.9.0-alpha.21 这类 SemVer 预发布标识：
-     *   0.9.0-alpha.20 < 0.9.0-alpha.21 < 0.9.0
+     * 支持 1.1.0-alpha.2 这类 SemVer 预发布标识：
+     *   1.0.0 < 1.1.0-alpha.1 < 1.1.0-alpha.2 < 1.1.0
      * 数字段逐位比较，预发布标识按字符串比较（同一阶段内递增）。
      */
     static int compareVersion(String a, String b) {

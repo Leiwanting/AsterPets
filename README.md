@@ -179,22 +179,24 @@ export ASTER_KS_ALIAS=youralias
 ### 4. 构建
 
 ```bash
-echo "0.9.0-alpha.21" > VERSION
+echo "1.0.0" > VERSION
 bash build.sh
 ```
 
-产物：`build/Aster-v0.9.0-alpha.21.apk`（v1 + v2 + v3 签名）
+产物：`build/Aster-v1.0.0.apk`（v1 + v2 + v3 签名）
 
 ### 版本号规则
 
 `VERSION` 文件是唯一来源，遵循 SemVer 2.0.0：
 
 ```
-MAJOR.MINOR.PATCH-alpha.N
-  0     9     0       20
+MAJOR.MINOR.PATCH            # 正式版，如 1.0.0
+MAJOR.MINOR.PATCH-alpha.N    # 预发布，如 1.1.0-alpha.1
+  1     0     0
 ```
 
-`versionCode` 自动计算为 `MAJOR*10000 + MINOR*100 + PATCH`，并有单调递增保护。
+`versionCode` 自动计算为 `MAJOR*10000 + MINOR*100 + PATCH`，并有单调递增保护
+（`.version_code` 记录历史最大值，低于它时自动 +1）。
 
 ---
 

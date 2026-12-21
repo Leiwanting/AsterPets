@@ -4,7 +4,7 @@
     <string name="app_name">Aster</string>
 
     <!-- ============================================================ メイン画面 -->
-    <string name="app_subtitle">デスクトップペット · Alpha</string>
+    <string name="app_subtitle">デスクトップペット</string>
     <string name="app_subtitle_ver">デスクトップペット · v%1$s</string>
 
     <string name="section_builtin">内蔵モデル</string>

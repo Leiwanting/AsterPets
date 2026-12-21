@@ -4,7 +4,7 @@
     <string name="app_name">Aster桌寵</string>
 
     <!-- ============================================================ 主介面 -->
-    <string name="app_subtitle">桌面寵物 · Alpha</string>
+    <string name="app_subtitle">桌面寵物</string>
     <string name="app_subtitle_ver">桌面寵物 · v%1$s</string>
 
     <string name="section_builtin">內建模型</string>
