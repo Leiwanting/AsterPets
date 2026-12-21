@@ -102,7 +102,13 @@ public final class ModelStore {
      * 内置模型优先用 assets 里的，其次用 files/previews 下同名文件（由 PreviewService 生成）。
      */
     public static String previewFor(Context c, Model m) {
-        if (!m.isAsset()) return m.preview;
+        if (!m.isAsset()) {
+            // 导入模型：优先用生成好的缩略图，没有就用模型自带的贴图兜底
+            if (m.preview != null) return m.preview;
+            File f = new File(previewsDir(c), sanitize(m.id) + ".png");
+            if (f.exists()) return f.getAbsolutePath();
+            return fallbackTexture(m);
+        }
         if (m.preview != null) {
             try {
                 InputStream in = c.getAssets().open(m.preview);
@@ -111,7 +117,30 @@ public final class ModelStore {
             } catch (Throwable t) { }
         }
         File f = new File(previewsDir(c), sanitize(m.id) + ".png");
-        return f.exists() ? f.getAbsolutePath() : null;
+        if (f.exists()) return f.getAbsolutePath();
+        return fallbackTexture(m);
+    }
+
+    /**
+     * 兜底缩略图：直接用模型目录里的第一张贴图。
+     *
+     * <p>离屏渲染生成缩略图依赖悬浮窗权限和 WebGL，在部分 ROM 上会失败。
+     * 失败时至少给个贴图，比空白方块好认 —— 明日方舟的贴图本身就是立绘，
+     * 直接显示效果不算差。
+     */
+    private static String fallbackTexture(Model m) {
+        try {
+            File dir = new File(m.dir);
+            if (!dir.isDirectory()) return null;
+            File[] kids = dir.listFiles();
+            if (kids == null) return null;
+            for (File f : kids) {
+                if (f.isFile() && f.getName().toLowerCase().endsWith(".png")) {
+                    return f.getAbsolutePath();
+                }
+            }
+        } catch (Throwable t) { }
+        return null;
     }
 
     /** 内置 + 已导入 */

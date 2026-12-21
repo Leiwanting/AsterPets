@@ -345,12 +345,11 @@ public class AboutActivity extends Activity {
             @Override public void onResult(final Updater.UpdateInfo info) {
                 if (isFinishing()) return;
                 if (info == null) {
-                    new AlertDialog.Builder(AboutActivity.this)
-                            .setTitle(R.string.dialog_latest_title)
-                            .setMessage(getString(R.string.dialog_latest_msg,
-                                    Updater.currentVersion(AboutActivity.this)))
-                            .setPositiveButton(R.string.dialog_got_it, null)
-                            .show();
+                    // 已是最新版本：轻提示即可，不用弹窗打断
+                    Toast.makeText(AboutActivity.this,
+                            getString(R.string.toast_latest_version,
+                                    Updater.currentVersion(AboutActivity.this)),
+                            Toast.LENGTH_SHORT).show();
                     return;
                 }
                 String size = info.size > 0

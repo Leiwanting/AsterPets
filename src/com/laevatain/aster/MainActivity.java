@@ -1078,12 +1078,11 @@ public class MainActivity extends Activity {
             @Override public void onResult(final Updater.UpdateInfo info) {
                 if (isFinishing()) return;
                 if (info == null) {
-                    new AlertDialog.Builder(MainActivity.this)
-                            .setTitle(R.string.dialog_latest_title)
-                            .setMessage(getString(R.string.dialog_latest_msg,
-                                    Updater.currentVersion(MainActivity.this)))
-                            .setPositiveButton(R.string.dialog_got_it, null)
-                            .show();
+                    // 已是最新版本：轻提示即可，不用弹窗打断
+                    Toast.makeText(MainActivity.this,
+                            getString(R.string.toast_latest_version,
+                                    Updater.currentVersion(MainActivity.this)),
+                            Toast.LENGTH_SHORT).show();
                     return;
                 }
                 showUpdateDialog(info, false);
@@ -1477,7 +1476,8 @@ public class MainActivity extends Activity {
         // 过滤 chips
         final String[][] TAGS = {
                 {getString(R.string.log_all), null}, {"PET", "PET"}, {"JS", "JS"}, {"FACE", "FACE"},
-                {"SIZE", "SIZE"}, {"HTTP", "HTTP"}, {"ERR", "ERR"}
+                {"SIZE", "SIZE"}, {"HTTP", "HTTP"}, {"PREVIEW", "PREVIEW"},
+                {"ERR", "ERR"}, {"CRASH", "CRASH"}
         };
         final List<TextView> chipViews = new ArrayList<TextView>();
         for (int i = 0; i < TAGS.length; i++) {

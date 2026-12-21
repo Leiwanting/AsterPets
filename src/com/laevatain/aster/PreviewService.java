@@ -50,6 +50,26 @@ public class PreviewService extends Service {
     private String current;
     private int stage = 0;   // 0 空闲 1 加载中 2 等截图
 
+    /**
+     * 单张预览的超时时间。
+     *
+     * <p>页面里有 6 秒的截图重试（tries > 40 × 150ms），但那只在
+     * {@code ready()} 被调用之后才生效。如果 WebView 加载就失败了
+     * （没有悬浮窗权限、纹理 404、JS 报错导致 ready 没执行），
+     * 就永远不会有回调，整个队列卡死 —— 后面的模型全都拿不到缩略图。
+     *
+     * <p>这里在 Java 侧再加一道 12 秒硬超时，超时就放弃这一张、继续下一个。
+     */
+    private static final long PREVIEW_TIMEOUT_MS = 12000;
+
+    private final Runnable timeoutTask = new Runnable() {
+        @Override public void run() {
+            if (current == null) return;
+            Log.w(TAG, "preview timeout for " + current);
+            finish(null);
+        }
+    };
+
     @Override public void onCreate() {
         super.onCreate();
         wm = (WindowManager) getSystemService(Context.WINDOW_SERVICE);
@@ -66,6 +86,7 @@ public class PreviewService extends Service {
          */
         ensureForeground(startId);
 
+        LogCat.log(this, "PREVIEW", "onStartCommand queue=" + queue.size());
         if (intent != null) {
             // 批量形式
             ArrayList<String> many = intent.getStringArrayListExtra("models");
@@ -164,16 +185,34 @@ public class PreviewService extends Service {
          * 15 个内置模型就是 15 次无谓开销。这里提前判断，直接清空队列退出。
          */
         if (!canDrawOverlay()) {
-            Log.w(TAG, "no overlay permission, skip previews");
-            queue.clear();
-            stopSelf();
-            return;
+            /*
+             * 只做提示，不直接放弃。
+             *
+             * canDrawOverlays() 在部分 ROM（含 HarmonyOS）上对 Service 的
+             * context 判断不准：明明主界面能显示悬浮窗，Service 里却返回 false。
+             * 之前在这里直接 return，导致导入的模型永远拿不到缩略图。
+             *
+             * 现在改成「记一笔日志，继续尝试」，让 addView 真正失败时再放弃。
+             */
+            LogCat.log(this, "PREVIEW", "canDrawOverlays=false, will try anyway");
         }
         current = queue.remove(0);
         stage = 1;
+        ui.removeCallbacks(timeoutTask);
+        ui.postDelayed(timeoutTask, PREVIEW_TIMEOUT_MS);
         final Model m = ModelStore.find(this, current);
+        LogCat.log(this, "PREVIEW", "start " + current);
+        if (m == null) {
+            LogCat.log(this, "PREVIEW", "model not found: " + current);
+            finish(null);
+            return;
+        }
         final File page = PetHtml.buildToFile(this, m, true);
-        if (page == null) { Log.w(TAG, "no page for " + current); finish(null); return; }
+        if (page == null) {
+            LogCat.log(this, "PREVIEW", "buildToFile failed: " + current);
+            finish(null);
+            return;
+        }
 
         ui.post(new Runnable() { @Override public void run() {
             try {
@@ -190,19 +229,35 @@ public class PreviewService extends Service {
                 webView.setWebViewClient(new PetWebClient(page.getParentFile(), null));
                 webView.setWebChromeClient(new WebChromeClient());
 
+                /*
+                 * 之前是 1x1 + alpha=0，两个都错：
+                 *
+                 *   1) 1x1 的 canvas 根本画不出模型，截出来必然空白；
+                 *   2) alpha=0 时部分 ROM（含 HarmonyOS）会直接跳过这层的渲染，
+                 *      WebGL 不跑，toDataURL() 拿到的是全透明图。
+                 *
+                 * 改成正常尺寸（缩略图按 160x200 出，这里给 2 倍余量）+ alpha=0.01：
+                 * 视觉上完全看不出，但系统仍会正常合成，WebGL 能跑起来。
+                 * 位置放到屏幕外，避免真的挡住任何东西。
+                 */
+                int pw = Math.max(320, dp(320));
+                int ph = Math.max(400, dp(400));
                 WindowManager.LayoutParams lp = new WindowManager.LayoutParams();
                 lp.type = WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY;
-                lp.width = 1; lp.height = 1;
+                lp.width = pw; lp.height = ph;
                 lp.flags = WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
-                        | WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE;
-                lp.alpha = 0f;
+                        | WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
+                        | WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS;
+                lp.alpha = 0.01f;
+                lp.x = -pw - 100;      // 挪到屏幕左外侧
+                lp.y = -ph - 100;
                 lp.gravity = android.view.Gravity.TOP | android.view.Gravity.LEFT;
                 try {
                     wm.addView(webView, lp);
                 } catch (Throwable t) {
                     // 没有悬浮窗权限时退化为不可见尺寸 1x1 的普通 View 挂在窗口外不可行，
                     // 直接放弃（缩略图只是锦上添花）
-                    Log.w(TAG, "cannot attach preview webview: " + t);
+                    LogCat.log(PreviewService.this, "PREVIEW", "addView failed: " + t);
                     finish(null);
                     return;
                 }
@@ -227,7 +282,11 @@ public class PreviewService extends Service {
 
     private void save(String dataUrl) {
         try {
-            if (dataUrl == null || !dataUrl.startsWith("data:image")) { finish(null); return; }
+            if (dataUrl == null || !dataUrl.startsWith("data:image")) {
+                LogCat.log(this, "PREVIEW", "capture empty for " + current);
+                finish(null);
+                return;
+            }
             byte[] png = Base64.decode(dataUrl.substring(dataUrl.indexOf(',') + 1), Base64.DEFAULT);
             Bitmap src = BitmapFactory.decodeByteArray(png, 0, png.length);
             if (src == null) { finish(null); return; }
@@ -251,9 +310,11 @@ public class PreviewService extends Service {
             out.compress(Bitmap.CompressFormat.PNG, 92, fo);
             fo.close();
             out.recycle();
+            LogCat.log(this, "PREVIEW", "saved " + f.getName() + " " + f.length() + "B");
             finish(f);
         } catch (Throwable t) {
             Log.e(TAG, "save preview failed", t);
+            LogCat.log(this, "PREVIEW", "save failed: " + t);
             finish(null);
         }
     }
@@ -280,6 +341,10 @@ public class PreviewService extends Service {
         return Bitmap.createBitmap(src, minX, minY, maxX - minX + 1, maxY - minY + 1);
     }
 
+    private int dp(float v) {
+        return Math.round(v * getResources().getDisplayMetrics().density);
+    }
+
     /** 是否已有悬浮窗权限 */
     private boolean canDrawOverlay() {
         try {
@@ -291,9 +356,12 @@ public class PreviewService extends Service {
     }
 
     private void finish(File preview) {
+        ui.removeCallbacks(timeoutTask);
         if (preview != null && current != null) {
             ModelStore.updatePreview(this, current, preview);
             Log.i(TAG, "preview saved for " + current);
+        } else if (current != null) {
+            LogCat.log(this, "PREVIEW", "gave up on " + current);
         }
         current = null;
         stage = 0;

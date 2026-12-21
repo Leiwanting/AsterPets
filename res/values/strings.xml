@@ -255,4 +255,5 @@
     <string name="notif_preview_channel">Generating previews</string>
     <string name="notif_preview_channel_desc">Temporary notification while generating model thumbnails</string>
     <string name="notif_preview_title">Generating preview…</string>
+    <string name="toast_latest_version">Already up to date · v%1$s</string>
 </resources>

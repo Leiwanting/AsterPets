@@ -154,15 +154,16 @@ public final class ModelImporter {
                         if (cb.isCancelled()) break;
                         n++;
                         try {
-                            String name = fd.name;
-                            String skin = fd.kind == Model.KIND_LIVE2D ? "Live2D" : ctx.getString(R.string.imported_skin);
-                            // 压缩包内常见外层目录名就是角色名，尽量用它
+                            // 压缩包内常见外层目录名就是角色名，优先用它
+                            String raw = fd.name;
                             if (fd.dir.getParentFile() != null && !fd.dir.getParentFile().equals(unpack)) {
                                 String parent = fd.dir.getParentFile().getName();
                                 if (parent != null && parent.length() > 0 && !parent.startsWith("arc_")) {
-                                    name = parent;
+                                    raw = parent;
                                 }
                             }
+                            String name = prettyName(ctx, raw);
+                            String skin = prettySkin(ctx, raw, fd.kind);
                             Model m = ModelStore.register(ctx, fd.dir, fd.kind, name, skin);
                             added.add(m);
                         } catch (Throwable t) {
@@ -204,13 +205,13 @@ public final class ModelImporter {
                     if (found.isEmpty()) { cb.onDone(false, ctx.getString(R.string.import_no_model), added); return; }
                     for (ModelDetector.Found fd : found) {
                         if (cb.isCancelled()) break;
-                        String name = fd.name;
+                        String raw = fd.name;
                         if (fd.dir.getParentFile() != null && !fd.dir.getParentFile().equals(unpack)) {
                             String parent = fd.dir.getParentFile().getName();
-                            if (parent != null && parent.length() > 0) name = parent;
+                            if (parent != null && parent.length() > 0) raw = parent;
                         }
-                        Model m = ModelStore.register(ctx, fd.dir, fd.kind, name,
-                                fd.kind == Model.KIND_LIVE2D ? "Live2D" : ctx.getString(R.string.imported_skin));
+                        Model m = ModelStore.register(ctx, fd.dir, fd.kind,
+                                prettyName(ctx, raw), prettySkin(ctx, raw, fd.kind));
                         added.add(m);
                     }
                     cb.onDone(!added.isEmpty(), added.isEmpty()
@@ -223,6 +224,34 @@ public final class ModelImporter {
                 }
             }
         }).start();
+    }
+
+    /**
+     * 把资源名整理成可读的模型名。
+     *
+     * <p>{@code build_char_128_plosis_epoque#3} → 「白面鸮」
+     * <p>认不出来的代号 → 去掉 build_ 前缀、下划线换空格
+     */
+    static String prettyName(android.content.Context ctx, String raw) {
+        int res = CharNames.guessNameRes(raw);
+        if (res != 0) {
+            try { return ctx.getString(res); } catch (Throwable t) { }
+        }
+        String p = CharNames.prettify(raw);
+        return p.length() == 0 ? raw : p;
+    }
+
+    /**
+     * 皮肤名。
+     *
+     * <p>Live2D 固定显示 "Live2D"；Spine 认得出代号时用资源名后缀，
+     * 认不出就用「导入模型」。
+     */
+    static String prettySkin(android.content.Context ctx, String raw, int kind) {
+        if (kind == Model.KIND_LIVE2D) return "Live2D";
+        String skin = CharNames.guessSkin(raw);
+        if (skin.length() > 0) return skin;
+        return ctx.getString(R.string.imported_skin);
     }
 
     private ModelImporter() {}
