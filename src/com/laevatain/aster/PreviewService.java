@@ -270,9 +270,12 @@ public class PreviewService extends Service {
     }
 
     private class Bridge {
-        @JavascriptInterface public void onReady() { }
+        @JavascriptInterface public void onReady() {
+            LogCat.log(PreviewService.this, "PREVIEW", "page ready");
+        }
         @JavascriptInterface public void onState(String s) { }
-        @JavascriptInterface public void onError(String e) {
+        @JavascriptInterface public void onError(final String e) {
+            LogCat.log(PreviewService.this, "PREVIEW", "JS error: " + e);
             ui.post(new Runnable() { @Override public void run() { finish(null); } });
         }
         @JavascriptInterface public void onPreview(final String dataUrl) {

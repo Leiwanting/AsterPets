@@ -103,11 +103,16 @@ public final class ModelStore {
      */
     public static String previewFor(Context c, Model m) {
         if (!m.isAsset()) {
-            // 导入模型：优先用生成好的缩略图，没有就用模型自带的贴图兜底
-            if (m.preview != null) return m.preview;
+            // 导入模型：优先用生成好的缩略图，没有才用贴图兜底
+            if (m.preview != null) {
+                File pf = new File(m.preview);
+                if (pf.exists() && pf.length() > 0) return m.preview;
+            }
             File f = new File(previewsDir(c), sanitize(m.id) + ".png");
-            if (f.exists()) return f.getAbsolutePath();
-            return fallbackTexture(m);
+            if (f.exists() && f.length() > 0) return f.getAbsolutePath();
+            String fb = fallbackTexture(m);
+            if (fb != null) LogCat.log(c, "PREVIEW", "fallback texture: " + m.id);
+            return fb;
         }
         if (m.preview != null) {
             try {
@@ -164,12 +169,41 @@ public final class ModelStore {
                 if (id.length() == 0 || !dir.isDirectory()) continue;   // 目录被删了就跳过
                 String prev = o.optString("preview", "");
                 File pf = prev.length() == 0 ? null : new File(prev);
+                String name = o.optString("name", id);
+                String skin = o.optString("skin", "");
+                /*
+                 * 老数据迁移：alpha.28 之前导入的模型，name 存的是资源代号
+                 * （build_char_128_plosis 这种）。这里在读取时顺手美化，
+                 * 不用等用户重新导入。
+                 */
+                if (looksLikeCode(name)) {
+                    String pretty = ModelImporter.prettyName(c, name);
+                    if (!pretty.equals(name)) {
+                        name = pretty;
+                        String ps = ModelImporter.prettySkin(c, o.optString("name", id),
+                                o.optInt("kind", Model.KIND_SPINE));
+                        if (ps.length() > 0) skin = ps;
+                    }
+                }
                 out.add(new Model(id, o.optInt("kind", Model.KIND_SPINE), Model.SRC_FILE,
-                        o.optString("name", id), o.optString("skin", ""),
+                        name, skin,
                         dir.getAbsolutePath(), pf != null && pf.exists() ? pf.getAbsolutePath() : null));
             }
         } catch (Throwable t) { Log.w(TAG, "read index failed", t); }
         return out;
+    }
+
+    /**
+     * 判断这个名字是不是「资源代号」而不是用户起的名字。
+     *
+     * <p>特征：以 {@code build_} 开头，或者以 {@code char_} 开头。
+     * 用户手动重命名后一般不会长这样。
+     */
+    private static boolean looksLikeCode(String name) {
+        if (name == null) return false;
+        String s = name.toLowerCase();
+        return s.startsWith("build_char_") || s.startsWith("char_")
+                || s.startsWith("build_");
     }
 
     public static Model find(Context c, String id) {
