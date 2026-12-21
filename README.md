@@ -2,7 +2,15 @@
 
 简约风格的 Android 桌面宠物。支持**明日方舟 Spine 模型**与 **Live2D 模型**，可实时调节大小、透明度、触摸区域，并支持摄像头人脸追踪驱动 Live2D。
 
-> 截图待补充（放到 `docs/` 目录，命名 `screenshot-main.png` / `screenshot-pet.png` / `screenshot-drawer.png`）
+<p align="center">
+  <img src="docs/screenshot-main.png" width="30%" alt="主界面与桌宠" />
+  <img src="docs/screenshot-models.png" width="30%" alt="内置模型列表" />
+  <img src="docs/screenshot-drawer.png" width="30%" alt="设置抽屉" />
+</p>
+
+<p align="center">
+  <sub>主界面与桌宠 · 内置模型 · 显示与触摸设置</sub>
+</p>
 
 ---
 
