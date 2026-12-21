@@ -72,7 +72,8 @@ public final class ModelImporter {
                         final String label = "下载中 (" + idx + "/" + urls.size() + ")";
                         cb.onStage(label);
                         final int fi = idx;
-                        Downloader.Result r = Downloader.download(url, dest, new Downloader.Progress() {
+                        // 用带镜像回退的版本：raw.githubusercontent.com 常被重置
+                        Downloader.Result r = Downloader.downloadWithMirrors(url, dest, new Downloader.Progress() {
                             @Override public void onProgress(long done, long total) { cb.onProgress(done, total); }
                             @Override public boolean isCancelled() { return cb.isCancelled(); }
                         });

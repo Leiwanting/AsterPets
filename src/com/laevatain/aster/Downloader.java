@@ -26,6 +26,99 @@ public final class Downloader {
         Result(boolean ok, String message, File file) { this.ok = ok; this.message = message; this.file = file; }
     }
 
+    /**
+     * GitHub 加速镜像。
+     *
+     * raw.githubusercontent.com 在国内经常被连接重置（Connection reset），
+     * 但 GitHub 本身可访问。这里准备几个镜像，原地址失败时自动回退。
+     *
+     * jsDelivr 是官方 CDN，稳定且有多个节点；gh-proxy 是社区反代。
+     * 顺序按实测速度排：jsDelivr 三节点 > gh-proxy。
+     */
+    private static final String[] GH_MIRRORS = {
+            "https://cdn.jsdelivr.net/gh/%s@%s/%s",
+            "https://fastly.jsdelivr.net/gh/%s@%s/%s",
+            "https://gcore.jsdelivr.net/gh/%s@%s/%s",
+            "https://gh-proxy.com/https://raw.githubusercontent.com/%s/%s/%s"
+    };
+
+    /**
+     * 把 raw.githubusercontent.com 的 URL 拆成 (owner/repo, branch, path)，
+     * 生成镜像候选列表。非 GitHub raw 链接返回空数组。
+     */
+    private static String[] mirrorCandidates(String url) {
+        try {
+            /**
+             * 支持两种 GitHub 文件链接：
+             *   https://raw.githubusercontent.com/owner/repo/branch/path
+             *   https://github.com/owner/repo/raw/branch/path
+             * 后者是网页版「Raw」按钮的地址，用户很容易复制到。
+             */
+            String rest;
+            String prefix = "https://raw.githubusercontent.com/";
+            String prefix2 = "https://github.com/";
+            if (url.startsWith(prefix)) {
+                rest = url.substring(prefix.length());
+            } else if (url.startsWith(prefix2) && url.contains("/raw/")) {
+                rest = url.substring(prefix2.length());
+                int ri = rest.indexOf("/raw/");
+                if (ri < 0) return new String[0];
+                rest = rest.substring(0, ri) + "/" + rest.substring(ri + 5);
+            } else {
+                return new String[0];
+            }
+            int s1 = rest.indexOf('/');
+            if (s1 < 0) return new String[0];
+            int s2 = rest.indexOf('/', s1 + 1);
+            if (s2 < 0) return new String[0];
+            int s3 = rest.indexOf('/', s2 + 1);
+            if (s3 < 0) return new String[0];
+
+            String owner = rest.substring(0, s1);
+            String repo = rest.substring(s1 + 1, s2);
+            String branch = rest.substring(s2 + 1, s3);
+            String path = rest.substring(s3 + 1);
+            String repoFull = owner + "/" + repo;
+
+            String[] out = new String[GH_MIRRORS.length];
+            for (int i = 0; i < GH_MIRRORS.length; i++) {
+                out[i] = String.format(GH_MIRRORS[i], repoFull, branch, path);
+            }
+            return out;
+        } catch (Throwable t) {
+            return new String[0];
+        }
+    }
+
+    /**
+     * 带镜像回退的下载。
+     *
+     * 先试原地址，失败（连接重置 / 超时 / 5xx）则依次尝试镜像。
+     * 每个镜像都会重新开始，不续传（避免不同源的文件混在一起）。
+     */
+    public static Result downloadWithMirrors(String url, File dest, Progress cb) {
+        Result r = download(url, dest, cb);
+        if (r.ok) return r;
+
+        String[] mirrors = mirrorCandidates(url);
+        if (mirrors.length == 0) return r;
+
+        String firstErr = r.message;
+        for (int i = 0; i < mirrors.length; i++) {
+            if (cb != null && cb.isCancelled()) return new Result(false, "已取消", dest);
+            // 换源要清掉半截文件，否则续传会拼出坏数据
+            try { if (dest.exists()) dest.delete(); } catch (Throwable t) { }
+
+            Result m = download(mirrors[i], dest, cb);
+            if (m.ok) {
+                Log.i(TAG, "mirror #" + i + " ok");
+                return m;
+            }
+            Log.w(TAG, "mirror #" + i + " failed: " + m.message);
+        }
+        return new Result(false, "所有镜像均失败（原地址: " + firstErr + "）", dest);
+    }
+
     /** 把 url 下载到 dest（dest 已存在则尝试续传）。 */
     public static Result download(String url, File dest, Progress cb) {
         HttpURLConnection conn = null;
