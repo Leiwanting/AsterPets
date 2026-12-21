@@ -1,5 +1,8 @@
 package com.laevatain.aster;
 
+import android.app.Notification;
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
 import android.app.Service;
 import android.content.Context;
 import android.content.Intent;
@@ -35,6 +38,10 @@ public class PreviewService extends Service {
     private static final String TAG = "AsterPreviewSvc";
     public static final String ACTION_RUN = "com.laevatain.aster.action.PREVIEW";
 
+    /** 兜底前台通知（正常流程用不到） */
+    private static final String CHANNEL_ID = "aster_preview";
+    private static final int NOTIF_ID = 0x0A57E2;
+
     private final Handler ui = new Handler(Looper.getMainLooper());
     private WebView webView;
     private WindowManager wm;
@@ -49,33 +56,119 @@ public class PreviewService extends Service {
     }
 
     @Override public int onStartCommand(Intent intent, int flags, int startId) {
-        String id = intent == null ? null : intent.getStringExtra("model");
-        if (id != null) queue.add(id);
+        /*
+         * 兜底：如果这个 Service 是被 startForegroundService() 拉起来的
+         * （例如从旧版本升级、或有第三方调用），必须在 5 秒内调 startForeground()，
+         * 否则系统抛 ForegroundServiceDidNotStartInTimeException 杀进程。
+         *
+         * 正常情况下 request() 用的是 startService()，不会走到这里的前台逻辑，
+         * 但留着这层保护成本很低。
+         */
+        ensureForeground(startId);
+
+        if (intent != null) {
+            // 批量形式
+            ArrayList<String> many = intent.getStringArrayListExtra("models");
+            if (many != null) {
+                for (String x : many) if (x != null && !queue.contains(x)) queue.add(x);
+            }
+            // 单个形式（兼容旧调用）
+            String id = intent.getStringExtra("model");
+            if (id != null && !queue.contains(id)) queue.add(id);
+        }
         next();
         return START_NOT_STICKY;
+    }
+
+    /** 创建一个极低优先级的前台通知，仅用于满足系统约束 */
+    private void ensureForeground(int startId) {
+        try {
+            if (Build.VERSION.SDK_INT < 26) return;
+            NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
+            if (nm != null && nm.getNotificationChannel(CHANNEL_ID) == null) {
+                NotificationChannel ch = new NotificationChannel(CHANNEL_ID,
+                        getString(R.string.notif_preview_channel), NotificationManager.IMPORTANCE_MIN);
+                ch.setShowBadge(false);
+                ch.setDescription(getString(R.string.notif_preview_channel_desc));
+                nm.createNotificationChannel(ch);
+            }
+            Notification n = new Notification.Builder(this, CHANNEL_ID)
+                    .setContentTitle(getString(R.string.notif_preview_title))
+                    .setSmallIcon(android.R.drawable.stat_sys_download)
+                    .setPriority(Notification.PRIORITY_MIN)
+                    .setOngoing(true)
+                    .build();
+            startForeground(NOTIF_ID, n);
+        } catch (Throwable t) {
+            Log.w(TAG, "ensureForeground failed: " + t);
+        }
     }
 
     @Override public IBinder onBind(Intent intent) { return null; }
 
     @Override public void onDestroy() {
         cleanup();
+        try {
+            if (Build.VERSION.SDK_INT >= 24) stopForeground(STOP_FOREGROUND_REMOVE);
+            else stopForeground(true);
+        } catch (Throwable t) { }
         super.onDestroy();
     }
 
+    /**
+     * 请求生成一张预览图。
+     *
+     * <p>这里**必须**用 {@code startService} 而不是 {@code startForegroundService}。
+     *
+     * <p>之前用 {@code startForegroundService}，但这个 Service 从头到尾没有调
+     * {@code startForeground()}，系统会在 5 秒后抛
+     * {@code ForegroundServiceDidNotStartInTimeException} 直接杀掉整个进程 ——
+     * 表现就是「导入完成一会儿后突然闪退」。
+     *
+     * <p>生成本来就是个短任务（几百毫秒到几秒），不需要前台优先级。
+     * 如果进程已经在后台、系统不允许启动服务，{@code startService} 会抛异常，
+     * 这里吞掉即可：预览图生成失败不影响主功能，下次进界面会重试。
+     */
     public static void request(Context c, String modelId) {
+        if (modelId == null) return;
+        List<String> one = new ArrayList<String>(1);
+        one.add(modelId);
+        requestAll(c, one);
+    }
+
+    /**
+     * 一次请求多张预览图。
+     *
+     * <p>之前是每个模型调一次 {@code startService}，首次进入界面时
+     * 内置模型缺图较多，会连发十几次 startService。
+     * 合成一次调用，既少唤醒系统、也让队列顺序更可控。
+     */
+    public static void requestAll(Context c, List<String> modelIds) {
+        if (modelIds == null || modelIds.isEmpty()) return;
         try {
-            Intent it = new Intent(c, PreviewService.class).setAction(ACTION_RUN).putExtra("model", modelId);
-            if (Build.VERSION.SDK_INT >= 26) c.startForegroundService(it);
-            else c.startService(it);
+            Intent it = new Intent(c, PreviewService.class).setAction(ACTION_RUN);
+            it.putStringArrayListExtra("models", new ArrayList<String>(modelIds));
+            c.startService(it);
         } catch (Throwable t) {
-            try { c.startService(new Intent(c, PreviewService.class).setAction(ACTION_RUN).putExtra("model", modelId)); }
-            catch (Throwable t2) { }
+            Log.w(TAG, "startService rejected: " + t);
         }
     }
 
     private void next() {
         if (current != null) return;
         if (queue.isEmpty()) { stopSelf(); return; }
+
+        /*
+         * 缩略图是靠「1x1 透明悬浮窗 + 离屏 WebView」渲染的，必须先有悬浮窗权限。
+         * 没权限时 addView 会抛异常，之前每个模型都要白走一遍建 WebView → 失败 → 清理，
+         * 15 个内置模型就是 15 次无谓开销。这里提前判断，直接清空队列退出。
+         */
+        if (!canDrawOverlay()) {
+            Log.w(TAG, "no overlay permission, skip previews");
+            queue.clear();
+            stopSelf();
+            return;
+        }
         current = queue.remove(0);
         stage = 1;
         final Model m = ModelStore.find(this, current);
@@ -185,6 +278,16 @@ public class PreviewService extends Service {
         minX = Math.max(0, minX - 2); minY = Math.max(0, minY - 2);
         maxX = Math.min(w - 1, maxX + 2); maxY = Math.min(h - 1, maxY + 2);
         return Bitmap.createBitmap(src, minX, minY, maxX - minX + 1, maxY - minY + 1);
+    }
+
+    /** 是否已有悬浮窗权限 */
+    private boolean canDrawOverlay() {
+        try {
+            if (Build.VERSION.SDK_INT >= 23) return android.provider.Settings.canDrawOverlays(this);
+            return true;
+        } catch (Throwable t) {
+            return false;
+        }
     }
 
     private void finish(File preview) {

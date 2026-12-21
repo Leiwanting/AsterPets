@@ -538,9 +538,12 @@ public class MainActivity extends Activity {
 
     /** 内置模型缺预览图时，交给设备端真实渲染补一张 */
     private void ensureBuiltinPreviews() {
+        List<String> need = new ArrayList<String>();
         for (Model m : ModelStore.BUILTIN) {
-            if (ModelStore.previewFor(this, m) == null) PreviewService.request(this, m.id);
+            if (ModelStore.previewFor(this, m) == null) need.add(m.id);
         }
+        // 合成一次请求，避免连发十几次 startService
+        if (!need.isEmpty()) PreviewService.requestAll(this, need);
     }
 
     private void showModelActions(final Model m) {
@@ -1640,7 +1643,9 @@ public class MainActivity extends Activity {
                         buildModelList();
                         Prefs.setModel(MainActivity.this, added.get(0).id);
                         if (PetService.isRunning()) sendService(PetService.ACTION_RELOAD);
-                        for (Model m : added) PreviewService.request(MainActivity.this, m.id);
+                        List<String> ids = new ArrayList<String>();
+                        for (Model m : added) ids.add(m.id);
+                        PreviewService.requestAll(MainActivity.this, ids);
                         Toast.makeText(MainActivity.this, message, Toast.LENGTH_SHORT).show();
                         closeImport();
                     } else {
@@ -1726,7 +1731,9 @@ public class MainActivity extends Activity {
                                 buildModelList();
                                 Prefs.setModel(MainActivity.this, added.get(0).id);
                                 if (PetService.isRunning()) sendService(PetService.ACTION_RELOAD);
-                                for (Model m : added) PreviewService.request(MainActivity.this, m.id);
+                                List<String> ids = new ArrayList<String>();
+                        for (Model m : added) ids.add(m.id);
+                        PreviewService.requestAll(MainActivity.this, ids);
                                 closeImport();
                             }
                             Toast.makeText(MainActivity.this, msg, Toast.LENGTH_LONG).show();

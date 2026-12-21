@@ -292,6 +292,32 @@ getIdentifier("navigation_bar_height", "dimen", "android")
 
 再加一层用户可调的「底部留白」兜底。
 
+### 前台服务的坑
+
+`Context.startForegroundService()` 启动的 Service **必须在 5 秒内调用 `startForeground()`**，否则系统抛 `ForegroundServiceDidNotStartInTimeException` 直接杀掉整个进程。
+
+本项目踩过这个坑：`PreviewService`（生成缩略图）原本用 `startForegroundService()` 启动，但它只是个几百毫秒的短任务，压根没实现前台通知。结果是「导入模型完成后几秒钟突然闪退」，堆栈还指向 `ActivityThread`，很难联想到 Service。
+
+修复思路：
+
+- 短任务一律用 `startService()`，不要为了「保活」滥用前台服务
+- 真需要前台时，在 `onStartCommand()` **第一行**就 `startForeground()`，不要等异步回调
+- 加一层兜底：即使被 `startForegroundService()` 拉起，也在 `onStartCommand()` 立刻补一个低优先级通知
+
+```java
+// PreviewService 现在的做法
+public static void requestAll(Context c, List<String> ids) {
+    c.startService(intent);          // 不是 startForegroundService
+}
+
+@Override public int onStartCommand(Intent it, int flags, int startId) {
+    ensureForeground(startId);       // 兜底，正常流程不触发
+    ...
+}
+```
+
+另外缩略图依赖「1x1 透明悬浮窗 + 离屏 WebView」，**没有悬浮窗权限时每次都会失败**。现在会先检查 `Settings.canDrawOverlays()`，没权限直接清空队列退出，不做无谓尝试。
+
 ---
 
 ## 已知问题

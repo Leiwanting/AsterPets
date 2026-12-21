@@ -247,4 +247,7 @@
     <string name="toast_batch_deleted">已刪除 %1$d 個模型</string>
 
     <string name="import_expanding">正在讀取倉庫目錄…</string>
+    <string name="notif_preview_channel">產生預覽圖</string>
+    <string name="notif_preview_channel_desc">產生模型縮圖時的臨時通知</string>
+    <string name="notif_preview_title">正在產生預覽圖…</string>
 </resources>

@@ -252,4 +252,7 @@
     <string name="toast_batch_deleted">Deleted %1$d model(s)</string>
 
     <string name="import_expanding">Reading the repository directory…</string>
+    <string name="notif_preview_channel">Generating previews</string>
+    <string name="notif_preview_channel_desc">Temporary notification while generating model thumbnails</string>
+    <string name="notif_preview_title">Generating preview…</string>
 </resources>
