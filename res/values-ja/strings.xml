@@ -251,4 +251,6 @@
     <string name="notif_preview_channel_desc">モデルのサムネイル生成中に表示される一時的な通知</string>
     <string name="notif_preview_title">プレビューを生成中…</string>
     <string name="toast_latest_version">すでに最新バージョンです · v%1$s</string>
+    <string name="import_api_rate_limited">GitHub API の回数制限に達しました（未認証では 1 時間に 60 回）。数分待つか、ファイルの直リンクを貼り付けてください。</string>
+    <string name="import_need_https">セキュリティ上の理由により http:// の平文 URL は使用できません。https:// のリンクを使用してください。</string>
 </resources>

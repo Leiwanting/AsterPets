@@ -1614,7 +1614,22 @@ public class MainActivity extends Activity {
             return;
         }
         for (String u : urls) {
-            if (!u.startsWith("http://") && !u.startsWith("https://")) {
+            /*
+             * 只接受 https。
+             *
+             * 从 alpha.31 起默认禁止明文流量（network_security_config.xml），
+             * http:// 的模型直链会直接失败。这里提前拦下来并给出明确提示，
+             * 而不是让用户等到下载阶段才看到一个莫名其妙的网络错误。
+             *
+             * 唯一例外：本机调试地址，配置里已放行。
+             */
+            if (u.startsWith("http://")) {
+                if (!u.startsWith("http://localhost") && !u.startsWith("http://127.0.0.1")
+                        && !u.startsWith("http://10.0.2.2")) {
+                    Toast.makeText(this, R.string.import_need_https, Toast.LENGTH_LONG).show();
+                    return;
+                }
+            } else if (!u.startsWith("https://")) {
                 Toast.makeText(this, R.string.import_need_http, Toast.LENGTH_SHORT).show();
                 return;
             }
@@ -1713,7 +1728,24 @@ public class MainActivity extends Activity {
                         c.close();
                     }
                 } catch (Throwable t) { }
-                tmp = new File(getCacheDir(), "picked_" + System.currentTimeMillis() + "_" + ModelStore.sanitize(name));
+                /*
+                 * 临时文件名必须保留原扩展名。
+                 *
+                 * ArchiveExtractor 是「按扩展名分派」的：.7z/.rar/.tar.gz 各走各的解压器，
+                 * 其余一律当成 zip。ModelStore.sanitize() 会把 '.' 换成 '_'，
+                 * 于是 model.7z 变成 ..._model_7z —— 扩展名没了，被当成 zip 解析，
+                 * 拿到 0 个文件，最后报「压缩包里没有找到模型」。
+                 * 只有 .zip 因为恰好是默认分支才「侥幸能用」。
+                 *
+                 * 这里只清洗 basename，扩展名原样拼回去。
+                 * 注意 .tar.gz / .tar.bz2 / .tar.xz 这类双段扩展名必须整体保留，
+                 * 否则中间的 '.' 被吃掉后会退化成单流 gz 解压，同样解不出模型。
+                 */
+                String base = name;
+                String ext = ArchiveExtractor.archiveExt(base);
+                String stem = base.substring(0, base.length() - ext.length());
+                tmp = new File(getCacheDir(), "picked_" + System.currentTimeMillis() + "_"
+                        + ModelStore.sanitize(stem) + ext);
                 InputStream in = getContentResolver().openInputStream(uri);
                 FileOutputStream fo = new FileOutputStream(tmp);
                 byte[] buf = new byte[65536]; int n;
@@ -1760,7 +1792,15 @@ public class MainActivity extends Activity {
                     setImportStatus(getString(R.string.import_read_failed));
                 }});
             } finally {
-                if (tmp != null) { }
+                /*
+                 * 必须删掉临时副本。
+                 *
+                 * 这里曾经是 `if (tmp != null) { }` —— 空语句，等于什么都不做。
+                 * 每导入一次就在 cache/ 留一份完整压缩包副本，导几次大包就是几百 MB。
+                 * ModelImporter.importArchive() 是同步读完才回调 onDone 的，
+                 * 走到 finally 时文件已经不再被占用，可以直接删。
+                 */
+                if (tmp != null) { try { tmp.delete(); } catch (Throwable t) { } }
             }
         }}).start();
     }

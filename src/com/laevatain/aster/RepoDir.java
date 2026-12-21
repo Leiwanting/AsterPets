@@ -40,6 +40,21 @@ public final class RepoDir {
     /** 最多展开的文件数 */
     private static final int MAX_FILES = 120;
 
+    /**
+     * 最近一次展开是否因接口限流失败。
+     *
+     * <p>GitHub 的 contents API 未认证时只有 60 次/小时，展开一个大目录
+     * （MAX_DEPTH=4、MAX_FILES=120）很容易打满。打满后 API 返回 403，
+     * 这里原来只是静默返回空列表 —— 用户看到的是「没找到模型」，
+     * 完全不知道其实是限流。用这个标记让上层给出准确提示。
+     */
+    private static volatile boolean sRateLimited = false;
+
+    /** 上一次展开是否撞上限流；读之前建议先调 {@link #clearRateLimitFlag()} */
+    public static boolean wasRateLimited() { return sRateLimited; }
+
+    public static void clearRateLimitFlag() { sRateLimited = false; }
+
     /** 一个目录地址的解析结果 */
     public static final class Parsed {
         public final String host;      // github.com / gitee.com
@@ -282,6 +297,17 @@ public final class RepoDir {
             c.setRequestProperty("User-Agent", UA);
             c.setRequestProperty("Accept", "application/json");
             int code = c.getResponseCode();
+            /*
+             * 403 / 429 基本都是限流。
+             *
+             * GitHub 未认证 60 次/小时，打满后返回 403 且 body 里带
+             * "API rate limit exceeded"。这里标记一下，让上层能提示用户，
+             * 而不是只看到「没找到模型」。
+             */
+            if (code == 403 || code == 429) {
+                sRateLimited = true;
+                android.util.Log.w("AsterRepoDir", "API limited: HTTP " + code + " " + url);
+            }
             if (code >= 400) return null;
             InputStream in = c.getInputStream();
             ByteArrayOutputStream bo = new ByteArrayOutputStream();

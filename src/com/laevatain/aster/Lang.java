@@ -2,7 +2,6 @@ package com.laevatain.aster;
 
 import android.content.Context;
 import android.content.res.Configuration;
-import android.content.res.Resources;
 import android.os.Build;
 import android.os.LocaleList;
 
@@ -64,22 +63,5 @@ public final class Lang {
         }
         cfg.setLayoutDirection(locale);
         return base.createConfigurationContext(cfg);
-    }
-
-    /**
-     * 把语言写回系统配置（API 33+ 的 per-app language 需要）。
-     *
-     * <p>这里只负责 App 内部生效，不改系统设置。
-     */
-    public static void applyToResources(Resources res, String tag) {
-        if (res == null) return;
-        Locale locale = locale(tag);
-        Configuration cfg = new Configuration(res.getConfiguration());
-        if (Build.VERSION.SDK_INT >= 24) {
-            cfg.setLocales(new LocaleList(locale));
-        } else {
-            cfg.locale = locale;
-        }
-        res.updateConfiguration(cfg, res.getDisplayMetrics());
     }
 }

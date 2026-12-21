@@ -228,7 +228,7 @@ public class AboutActivity extends Activity {
             card.addView(row(it));
             if (i < items.length - 1) {
                 View line = new View(this);
-                line.setBackgroundColor(0xFFF0F2F7);
+                line.setBackgroundColor(Theme.divider(this));
                 LinearLayout.LayoutParams llp = new LinearLayout.LayoutParams(
                         ViewGroup.LayoutParams.MATCH_PARENT, Math.max(1, dp(0.7f)));
                 llp.leftMargin = dp(58);
@@ -268,7 +268,7 @@ public class AboutActivity extends Activity {
 
         ImageView arrow = new ImageView(this);
         arrow.setImageResource(it.internal != Item.NONE ? R.drawable.ic_chevron : R.drawable.ic_open);
-        arrow.setColorFilter(0xFFB8BDC9);
+        arrow.setColorFilter(Theme.iconArrow(this));
         r.addView(arrow, new LinearLayout.LayoutParams(dp(16), dp(16)));
 
         r.setOnClickListener(new View.OnClickListener() {
@@ -378,7 +378,7 @@ public class AboutActivity extends Activity {
         TextView f = new TextView(this);
         f.setText(R.string.about_footer);
         f.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11);
-        f.setTextColor(0xFFB0B5C1);
+        f.setTextColor(Theme.faint(this));
         f.setGravity(Gravity.CENTER);
         f.setLineSpacing(dp(3), 1f);
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(

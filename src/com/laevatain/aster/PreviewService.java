@@ -222,7 +222,11 @@ public class PreviewService extends Service {
                 webView.setBackgroundColor(0x00000000);
                 try {
                     webView.getSettings().setJavaScriptEnabled(true);
-                    webView.getSettings().setAllowFileAccess(true);
+                    // 与 PetService 保持一致：页面走 https://aster.local/，不需要 file://
+                    webView.getSettings().setAllowFileAccess(false);
+                    webView.getSettings().setAllowContentAccess(false);
+                    try { webView.getSettings().setAllowFileAccessFromFileURLs(false); } catch (Throwable t) { }
+                    try { webView.getSettings().setAllowUniversalAccessFromFileURLs(false); } catch (Throwable t) { }
                     webView.getSettings().setDomStorageEnabled(true);
                 } catch (Throwable t) { }
                 webView.addJavascriptInterface(new Bridge(), "AsterNative");

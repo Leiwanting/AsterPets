@@ -287,10 +287,24 @@ public class PetService extends Service {
         try {
             webView.getSettings().setJavaScriptEnabled(true);
             webView.getSettings().setDomStorageEnabled(true);
-            webView.getSettings().setAllowFileAccess(true);
-            webView.getSettings().setAllowContentAccess(true);
-            try { webView.getSettings().setAllowFileAccessFromFileURLs(true); } catch (Throwable t) { }
-            try { webView.getSettings().setAllowUniversalAccessFromFileURLs(true); } catch (Throwable t) { }
+            /*
+             * 这里刻意只留「够用」的权限。
+             *
+             * 页面一律走 https://aster.local/（由 PetWebClient 拦截、从磁盘或 assets 读），
+             * 从来不用 file:// 加载，所以下面这几项官方明确建议关掉的开关全部关掉：
+             *
+             *   setAllowFileAccess(false)               —— 不需要读 file://
+             *   setAllowContentAccess(false)            —— 不需要 content://
+             *   setAllowFileAccessFromFileURLs(false)   —— 只对 file:// 页面有意义
+             *   setAllowUniversalAccessFromFileURLs     —— 同上，而且是最危险的一个
+             *
+             * 之前四项全开，且没有任何一处真的需要 —— 纯属扩大攻击面。
+             * 注意：纹理不会被这个影响，它走的是同源 https 请求。
+             */
+            webView.getSettings().setAllowFileAccess(false);
+            webView.getSettings().setAllowContentAccess(false);
+            try { webView.getSettings().setAllowFileAccessFromFileURLs(false); } catch (Throwable t) { }
+            try { webView.getSettings().setAllowUniversalAccessFromFileURLs(false); } catch (Throwable t) { }
             webView.getSettings().setUseWideViewPort(false);
             // 关键：不缩放，让 CSS 像素严格等于 dp，避免 canvas 尺寸与窗口不匹配
             webView.setInitialScale(100);

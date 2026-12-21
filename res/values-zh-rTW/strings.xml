@@ -251,4 +251,6 @@
     <string name="notif_preview_channel_desc">產生模型縮圖時的臨時通知</string>
     <string name="notif_preview_title">正在產生預覽圖…</string>
     <string name="toast_latest_version">目前已是最新版本 · v%1$s</string>
+    <string name="import_api_rate_limited">GitHub 介面呼叫次數已達上限（未登入時每小時 60 次）。請等幾分鐘再試，或直接貼上檔案直鏈。</string>
+    <string name="import_need_https">基於安全考量已不再支援 http:// 明文位址，請改用 https:// 連結。</string>
 </resources>

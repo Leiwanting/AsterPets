@@ -256,4 +256,6 @@
     <string name="notif_preview_channel_desc">Temporary notification while generating model thumbnails</string>
     <string name="notif_preview_title">Generating preview…</string>
     <string name="toast_latest_version">Already up to date · v%1$s</string>
+    <string name="import_api_rate_limited">GitHub API rate limit reached (60/hour without a token). Wait a few minutes, or paste the file links directly.</string>
+    <string name="import_need_https">Plain http:// is no longer supported for security reasons. Please use an https:// link.</string>
 </resources>

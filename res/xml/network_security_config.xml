@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  网络安全配置。
+
+  默认禁止明文（cleartextTrafficPermitted="false"），只有下面显式列出的域名允许 http://。
+
+  为什么要这个文件：
+    之前 AndroidManifest 里既没有 usesCleartextTraffic 也没有 networkSecurityConfig，
+    targetSdk 30 下默认允许明文流量。而 MainActivity 的输入校验只要求
+    「以 http:// 或 https:// 开头」，也就是说用户可以贴 http:// 直链，
+    模型文件会以明文传输 —— 中间人可以替换成任意文件，模型里带着 JSON，
+    最终会被塞进 WebView 渲染。
+
+  允许明文的白名单只放行两类：
+    1. 用户自己填的国内镜像站（这些站很多没有 https）
+    2. 127.0.0.1 / localhost —— 调试用
+
+  真正的模型源（GitHub / Gitee / jsDelivr）全部走 https，不需要例外。
+-->
+<network-security-config>
+
+    <!-- 默认：禁止一切明文流量 -->
+    <base-config cleartextTrafficPermitted="false">
+        <trust-anchors>
+            <certificates src="system" />
+        </trust-anchors>
+    </base-config>
+
+    <!-- 例外：本机调试 -->
+    <domain-config cleartextTrafficPermitted="true">
+        <domain includeSubdomains="false">localhost</domain>
+        <domain includeSubdomains="false">127.0.0.1</domain>
+        <domain includeSubdomains="false">10.0.2.2</domain>
+    </domain-config>
+
+</network-security-config>

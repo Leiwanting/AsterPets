@@ -45,6 +45,26 @@ public final class ArchiveExtractor {
                 || n.endsWith(".txz") || n.endsWith(".gz") || n.endsWith(".bz2") || n.endsWith(".xz");
     }
 
+    /**
+     * 取压缩包扩展名（含 {@code .tar.gz} 这类双段扩展）。
+     *
+     * <p>给「另存临时文件」用：{@link #extract} 是按扩展名分派的，
+     * 临时文件名如果丢了扩展名就会被当成 zip 解析。
+     * 双段扩展必须整体返回，否则 {@code x.tar.gz} 会退化成单流 gz。
+     *
+     * @return 带点的扩展名；识别不出来返回空串
+     */
+    public static String archiveExt(String name) {
+        if (name == null) return "";
+        String n = name.toLowerCase();
+        String[] dual = { ".tar.gz", ".tar.bz2", ".tar.xz" };
+        for (String d : dual) if (n.endsWith(d)) return name.substring(name.length() - d.length());
+        String[] single = { ".zip", ".7z", ".rar", ".tar", ".tgz", ".tbz2", ".txz",
+                ".gz", ".bz2", ".xz" };
+        for (String s : single) if (n.endsWith(s)) return name.substring(name.length() - s.length());
+        return "";
+    }
+
     /** 解压到 destDir；返回解压出的文件数。 */
     public static int extract(File archive, File destDir, Progress cb) throws Exception {
         if (!destDir.exists()) destDir.mkdirs();

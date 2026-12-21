@@ -66,10 +66,18 @@ public final class ModelImporter {
                     }
                     if (hasDir) {
                         cb.onStage(ctx.getString(R.string.import_expanding));
+                        RepoDir.clearRateLimitFlag();
                         List<String> expanded = RepoDir.expandAll(urls0);
                         if (expanded.size() > urls0.size()) {
                             LogCat.log(ctx, "HTTP", "目录已展开为 " + expanded.size() + " 个文件");
                             urls0 = expanded;
+                        } else if (RepoDir.wasRateLimited()) {
+                            /*
+                             * 展开失败且原因是被限流 —— 必须明确告诉用户。
+                             * 否则只会看到「压缩包里没有找到模型」，完全误导。
+                             */
+                            cb.onDone(false, ctx.getString(R.string.import_api_rate_limited), added);
+                            return;
                         }
                     }
                     final List<String> urls = urls0;

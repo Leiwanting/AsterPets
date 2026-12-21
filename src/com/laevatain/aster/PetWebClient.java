@@ -95,6 +95,27 @@ public class PetWebClient extends WebViewClient {
         if (onPageFinished != null) onPageFinished.run();
     }
 
+    /**
+     * 导航白名单。
+     *
+     * <p>{@link #shouldInterceptRequest} 只负责把 {@code aster.local} 的子资源换成磁盘内容，
+     * 返回 null 时真实网络请求照发。如果页面里出现外链、或模型自带的 JSON 里藏了跳转，
+     * WebView 会真的导航过去 —— 而 {@code AsterNative} 这个 JS bridge 是挂在
+     * WebView 上而不是绑定 origin 的，导航到第三方页面后对方同样能调。
+     *
+     * <p>所以主框架导航一律限制在 {@link #HOST} 内，其他一律拦掉。
+     */
+    @Override public boolean shouldOverrideUrlLoading(WebView view, String url) {
+        return url == null || !url.startsWith(HOST);
+    }
+
+    @Override public boolean shouldOverrideUrlLoading(WebView view,
+                                                     android.webkit.WebResourceRequest request) {
+        if (request == null) return true;
+        android.net.Uri u = request.getUrl();
+        return u == null || !u.toString().startsWith(HOST);
+    }
+
     /** 从 APK assets 读取（用于 face/ 下的追踪资源） */
     private static InputStream openAsset(android.content.Context ctx, String path) {
         try {
