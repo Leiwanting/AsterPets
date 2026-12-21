@@ -240,6 +240,25 @@ getIdentifier("navigation_bar_height", "dimen", "android")
 
 ---
 
+## 模型源与加速
+
+国内访问 `raw.githubusercontent.com` 经常被连接重置。App 内置了**自动镜像回退**：
+
+| 顺序 | 源 | 说明 |
+|---|---|---|
+| 1 | Gitee 镜像 | 国内直连，最快 |
+| 2 | cdn.jsdelivr.net | jsDelivr 官方 CDN |
+| 3 | fastly / gcore | jsDelivr 备节点 |
+| 4 | gh-proxy.com | 社区反代 |
+
+原地址失败时自动换下一个，无需手动处理。
+
+### Gitee 镜像仓库
+
+[laevataina/AsterPets-Models](https://gitee.com/laevataina/AsterPets-Models)
+
+目前镜像了 `DYXDQ/arkpets-lite` 的白面鸮 3 个皮肤。目录结构与 GitHub 保持一致（`res/Ptilopsis/{1,2,3}`），App 替换域名即可直接访问。
+
 ## 交流
 
 | 平台 | 地址 |

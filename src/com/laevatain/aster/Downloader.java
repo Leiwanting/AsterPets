@@ -43,6 +43,30 @@ public final class Downloader {
     };
 
     /**
+     * Gitee 镜像源。
+     *
+     * 我们自己维护的模型镜像仓库，国内直连。
+     * 键是 GitHub 上的仓库名，值是 Gitee 上的对应仓库。
+     *
+     * 注意：Gitee 的 raw 链接对数据中心 IP 有反爬限制（返回 403），
+     * 但手机端正常访问没问题，所以这里保留。
+     */
+    private static final String[][] GITEE_MIRRORS = {
+            // { GitHub owner/repo, Gitee owner/repo }
+            { "DYXDQ/arkpets-lite", "laevataina/AsterPets-Models" }
+    };
+
+    /** 为 GitHub raw 链接生成 Gitee 镜像地址（路径保持不变）。 */
+    private static String giteeMirror(String repoFull, String branch, String path) {
+        for (int i = 0; i < GITEE_MIRRORS.length; i++) {
+            if (GITEE_MIRRORS[i][0].equalsIgnoreCase(repoFull)) {
+                return "https://gitee.com/" + GITEE_MIRRORS[i][1] + "/raw/" + branch + "/" + path;
+            }
+        }
+        return null;
+    }
+
+    /**
      * 把 raw.githubusercontent.com 的 URL 拆成 (owner/repo, branch, path)，
      * 生成镜像候选列表。非 GitHub raw 链接返回空数组。
      */
@@ -80,11 +104,14 @@ public final class Downloader {
             String path = rest.substring(s3 + 1);
             String repoFull = owner + "/" + repo;
 
-            String[] out = new String[GH_MIRRORS.length];
+            // Gitee 源优先（国内直连最快），其次 jsDelivr，最后反代
+            java.util.ArrayList<String> list = new java.util.ArrayList<String>();
+            String gitee = giteeMirror(repoFull, branch, path);
+            if (gitee != null) list.add(gitee);
             for (int i = 0; i < GH_MIRRORS.length; i++) {
-                out[i] = String.format(GH_MIRRORS[i], repoFull, branch, path);
+                list.add(String.format(GH_MIRRORS[i], repoFull, branch, path));
             }
-            return out;
+            return list.toArray(new String[0]);
         } catch (Throwable t) {
             return new String[0];
         }
