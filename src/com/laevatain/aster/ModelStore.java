@@ -103,13 +103,20 @@ public final class ModelStore {
      */
     public static String previewFor(Context c, Model m) {
         if (!m.isAsset()) {
-            // 导入模型：优先用生成好的缩略图，没有才用贴图兜底
+            // 导入模型：优先用 index.json 里记录的路径
             if (m.preview != null) {
                 File pf = new File(m.preview);
                 if (pf.exists() && pf.length() > 0) return m.preview;
             }
-            File f = new File(previewsDir(c), sanitize(m.id) + ".png");
+            File f = previewFile(c, m.id);
             if (f.exists() && f.length() > 0) return f.getAbsolutePath();
+            // 兼容旧命名（没有 hash 后缀那版生成的）
+            File legacy = new File(previewsDir(c), sanitize(m.id) + ".png");
+            if (legacy.exists() && legacy.length() > 0) {
+                // 顺手迁移到新名字，下次就不用再查旧路径
+                try { legacy.renameTo(f); } catch (Throwable t) { }
+                return f.exists() ? f.getAbsolutePath() : legacy.getAbsolutePath();
+            }
             String fb = fallbackTexture(m);
             if (fb != null) LogCat.log(c, "PREVIEW", "fallback texture: " + m.id);
             return fb;
@@ -121,9 +128,69 @@ public final class ModelStore {
                 return m.preview;
             } catch (Throwable t) { }
         }
-        File f = new File(previewsDir(c), sanitize(m.id) + ".png");
+        File f = previewFile(c, m.id);
         if (f.exists()) return f.getAbsolutePath();
         return fallbackTexture(m);
+    }
+
+    /**
+     * 缩略图文件路径。
+     *
+     * <p>{@code sanitize()} 会把 {@code /} 丢掉并截断到 40 字符，
+     * 长 id 有可能撞名（例如 user/aaa...bbb 和 user/aaa...ccc 截断后一样）。
+     * 这里追加一段 id 的短 hash 保证唯一。
+     */
+    public static File previewFile(Context c, String id) {
+        String base = sanitize(id);
+        if (base.length() == 0) base = "model";
+        if (base.length() > 32) base = base.substring(0, 32);
+        return new File(previewsDir(c), base + "_" + shortHash(id) + ".png");
+    }
+
+    /** 8 位十六进制短 hash，用于文件名去重 */
+    private static String shortHash(String s) {
+        try {
+            java.security.MessageDigest md = java.security.MessageDigest.getInstance("MD5");
+            byte[] d = md.digest(s.getBytes("UTF-8"));
+            StringBuilder sb = new StringBuilder();
+            for (int i = 0; i < 4; i++) sb.append(String.format(java.util.Locale.US, "%02x", d[i]));
+            return sb.toString();
+        } catch (Throwable t) {
+            return Integer.toHexString(s == null ? 0 : s.hashCode());
+        }
+    }
+
+    /**
+     * 是否已经有「真正渲染出来」的缩略图。
+     *
+     * <p>和 {@link #previewFor} 的区别：previewFor 在没缩略图时会退回贴图兜底，
+     * 永远返回非 null，没法用来判断「要不要去生成」。
+     *
+     * <p>这里只认两种来源：
+     * <ul>
+     *   <li>内置模型：assets 里打包好的预览图</li>
+     *   <li>生成过的：files/previews 或 index.json 里记录的路径</li>
+     * </ul>
+     */
+    public static boolean hasRealPreview(Context c, Model m) {
+        if (m.isAsset()) {
+            if (m.preview != null) {
+                try {
+                    InputStream in = c.getAssets().open(m.preview);
+                    in.close();
+                    return true;
+                } catch (Throwable t) { }
+            }
+            File f = previewFile(c, m.id);
+            return f.exists() && f.length() > 0;
+        }
+        // 导入模型
+        if (m.preview != null) {
+            File pf = new File(m.preview);
+            if (pf.exists() && pf.length() > 0) return true;
+        }
+        File f = previewFile(c, m.id);
+        return f.exists() && f.length() > 0;
     }
 
     /**

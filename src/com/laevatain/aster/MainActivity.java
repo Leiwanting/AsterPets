@@ -537,10 +537,21 @@ public class MainActivity extends Activity {
     }
 
     /** 内置模型缺预览图时，交给设备端真实渲染补一张 */
+    /**
+     * 给「还没有真正缩略图」的模型补生成。
+     *
+     * <p>之前只遍历 {@link ModelStore#BUILTIN}，导入的模型完全不管 ——
+     * 所以导入后必须手动长按「重新生成预览图」才有图。
+     * 现在内置 + 导入一起检查。
+     *
+     * <p>注意判断条件要用 {@link ModelStore#hasRealPreview} 而不是
+     * {@code previewFor() == null}：后者在有贴图兜底时永远非空，
+     * 会导致一次都不会触发。
+     */
     private void ensureBuiltinPreviews() {
         List<String> need = new ArrayList<String>();
-        for (Model m : ModelStore.BUILTIN) {
-            if (ModelStore.previewFor(this, m) == null) need.add(m.id);
+        for (Model m : ModelStore.all(this)) {
+            if (!ModelStore.hasRealPreview(this, m)) need.add(m.id);
         }
         // 合成一次请求，避免连发十几次 startService
         if (!need.isEmpty()) PreviewService.requestAll(this, need);

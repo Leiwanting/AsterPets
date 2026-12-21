@@ -307,8 +307,7 @@ public class PreviewService extends Service {
             if (trimmed != src) trimmed.recycle();
             src.recycle();
 
-            File dir = ModelStore.previewsDir(this);
-            File f = new File(dir, ModelStore.sanitize(current) + ".png");
+            File f = ModelStore.previewFile(this, current);
             FileOutputStream fo = new FileOutputStream(f);
             out.compress(Bitmap.CompressFormat.PNG, 92, fo);
             fo.close();
