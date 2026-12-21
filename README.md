@@ -17,12 +17,25 @@
   实际效果请自行下载体验。</sub>
 </p>
 
+<p align="center">
+  <a href="https://github.com/Leiwanting/AsterPets/releases/latest"><img alt="最新版本" src="https://img.shields.io/github/v/release/Leiwanting/AsterPets?include_prereleases&label=release"></a>
+  <a href="https://github.com/Leiwanting/AsterPets/releases"><img alt="下载量" src="https://img.shields.io/github/downloads/Leiwanting/AsterPets/total"></a>
+  <a href="LICENSE"><img alt="许可证" src="https://img.shields.io/badge/license-AGPL--3.0--only-blue"></a>
+  <img alt="最低版本" src="https://img.shields.io/badge/Android-8.0%2B-brightgreen">
+</p>
+
+<p align="center">
+  <a href="https://github.com/Leiwanting/AsterPets/releases/latest"><b>⬇ 下载 APK</b></a>
+  ·
+  <a href="https://gitee.com/laevataina/AsterPets">Gitee 镜像</a>
+</p>
+
 ---
 
 ## 特性
 
 ### 多语言
-简体中文 / 繁體中文 / English / 日本語，四种语言各 209 条文案完全对齐。
+简体中文 / 繁體中文 / English / 日本語，四种语言各 216 条文案完全对齐。
 
 - 默认跟随系统，也可在侧边栏「语言」里单独指定，切换即时生效（`recreate()` 重新走 `attachBaseContext`）
 - API 33+ 额外注册了 `localeConfig`，系统设置里能直接看到「应用语言」入口
