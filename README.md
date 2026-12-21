@@ -240,6 +240,16 @@ getIdentifier("navigation_bar_height", "dimen", "android")
 
 ---
 
+## 交流
+
+| 平台 | 地址 |
+|---|---|
+| QQ 群 | **858520095** |
+| Telegram | https://t.me/AsterPets |
+| 问题反馈 | [GitHub Issues](https://github.com/Leiwanting/AsterPets/issues) |
+
+提问题前建议先看 App 内的「查看日志」，把日志一起发出来，定位会快很多。
+
 ## 免责声明
 
 - 本项目的**代码**以 AGPL-3.0-only 授权

@@ -2,6 +2,14 @@
 
 感谢你对 AsterPets 的关注！这里说明如何提交问题、参与开发。
 
+## 交流渠道
+
+- **QQ 群**：858520095
+- **Telegram**：https://t.me/AsterPets
+- **GitHub Issues**：适合记录可追踪的 bug 和功能请求
+
+日常讨论、使用问题建议走群，具体 bug 建议提 issue（方便检索和跟进）。
+
 ## 提交 Issue
 
 提 issue 前请先搜索是否已有相同问题。

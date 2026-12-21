@@ -29,6 +29,7 @@ public class AboutActivity extends Activity {
     private static final String REPO = "https://github.com/Leiwanting/AsterPets";
     private static final String ISSUES = REPO + "/issues";
     private static final String TELEGRAM = "https://t.me/AsterPets";
+    private static final String QQ_GROUP = "858520095";
     private static final String LICENSE_URL = REPO + "/blob/main/LICENSE";
     private static final String CONTRIBUTING = REPO + "/blob/main/CONTRIBUTING.md";
     private static final String THIRD_PARTY = REPO + "/blob/main/THIRD-PARTY.md";
@@ -267,11 +268,34 @@ public class AboutActivity extends Activity {
                     return;
                 }
                 if (it.hint != null) {
-                    // QQ 群：只显示群号，不跳转
+                    /**
+                     * QQ 群：显示群号并提供复制。
+                     *
+                     * 不做「一键加群」跳转 —— QQ 的加群 URL scheme 在各版本
+                     * 差异很大（tim://、mqqapi://、qun.qq.com），部分机型
+                     * 会直接失败或跳到应用商店。复制群号更可靠。
+                     */
                     new AlertDialog.Builder(AboutActivity.this)
-                            .setTitle("QQ 群")
-                            .setMessage("群号：待填写\n\n创建后在此显示，方便反馈问题。")
-                            .setPositiveButton("好", null)
+                            .setTitle("QQ 交流群")
+                            .setMessage("群号：" + QQ_GROUP + "\n\n"
+                                    + "可在 QQ 里搜索群号加入，或点「复制群号」。")
+                            .setPositiveButton("复制群号", new DialogInterface.OnClickListener() {
+                                @Override public void onClick(DialogInterface d, int w) {
+                                    try {
+                                        android.content.ClipboardManager cm =
+                                                (android.content.ClipboardManager)
+                                                        getSystemService(CLIPBOARD_SERVICE);
+                                        cm.setPrimaryClip(android.content.ClipData
+                                                .newPlainText("QQ群号", QQ_GROUP));
+                                        Toast.makeText(AboutActivity.this,
+                                                "已复制 " + QQ_GROUP, Toast.LENGTH_SHORT).show();
+                                    } catch (Throwable t) {
+                                        Toast.makeText(AboutActivity.this,
+                                                "复制失败，请手动记录", Toast.LENGTH_SHORT).show();
+                                    }
+                                }
+                            })
+                            .setNegativeButton("关闭", null)
                             .show();
                     return;
                 }
