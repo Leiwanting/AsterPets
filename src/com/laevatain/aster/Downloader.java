@@ -227,33 +227,97 @@ public final class Downloader {
     }
 
     /** 从 URL 猜文件名（用于决定保存名与扩展名）。 */
+    /**
+     * 从 URL 取文件名（不含扩展名）。
+     *
+     * <p>注意：不能简单用 {@code indexOf('#')} 截断。明日方舟的资源名里
+     * 真实存在 {@code #}（如 {@code build_char_128_plosis_epoque#3.png}），
+     * 在 URL 里是 {@code %23}。必须先按 URL 规则解析 path，
+     * 再解码，最后才处理查询串和片段。
+     */
     public static String guessName(String url) {
+        String file = lastPathSegment(url);
+        if (file.length() == 0) return "download";
+        int dot = file.lastIndexOf('.');
+        if (dot > 0) file = file.substring(0, dot);
+        /*
+         * 不要 sanitize。
+         *
+         * 文件名要和 atlas 内部引用的贴图名严格一致 ——
+         * 明日方舟的 atlas 里写的是 build_char_128_plosis_epoque#3.png，
+         * 如果这里把 '#' 换成 '_'，落盘后文件名就对不上，纹理加载必然 404。
+         * 路径穿越（../）由 safeFileName() 单独处理。
+         */
+        file = safeFileName(file);
+        return file.length() == 0 ? "download" : file;
+    }
+
+    /**
+     * 只做「防路径穿越」的最小处理，保留原有字符。
+     *
+     * <p>替换掉路径分隔符与控制字符，其余（含 {@code #}、空格、中文）一律保留。
+     */
+    static String safeFileName(String name) {
+        if (name == null) return "";
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < name.length() && sb.length() < 120; i++) {
+            char ch = name.charAt(i);
+            if (ch == '/' || ch == '\\' || ch == '\0' || ch < 0x20) sb.append('_');
+            else sb.append(ch);
+        }
+        String out = sb.toString().trim();
+        // 纯 . / .. 这种要挡掉
+        if (out.length() == 0 || out.equals(".") || out.equals("..")) return "download";
+        return out;
+    }
+
+    /**
+     * 取 URL 路径的最后一段（保留真实字符，已解码）。
+     *
+     * <p>用 {@link java.net.URL} 解析而不是字符串切分：
+     * URL 的 {@code getPath()} 不含查询串与片段，
+     * 所以文件名里的 {@code #}（编码为 {@code %23}）不会被误当成片段分隔符。
+     */
+    private static String lastPathSegment(String url) {
         try {
-            String path = url;
-            int q = path.indexOf('?');
-            if (q >= 0) path = path.substring(0, q);
-            int h = path.indexOf("#");
-            if (h >= 0) path = path.substring(0, h);
+            String path;
+            try {
+                path = new java.net.URL(url.trim()).getPath();
+            } catch (Throwable t) {
+                // 非法 URL 退回手工解析
+                path = url.trim();
+                int q = path.indexOf('?');
+                if (q >= 0) path = path.substring(0, q);
+            }
+            if (path == null) return "";
             int slash = path.lastIndexOf('/');
-            String name = slash >= 0 ? path.substring(slash + 1) : path;
-            name = java.net.URLDecoder.decode(name, "UTF-8");
-            name = ModelStore.sanitize(name.replace('.', '_'));
-            return name.length() == 0 ? "download" : name;
-        } catch (Throwable t) { return "download"; }
+            String seg = slash >= 0 ? path.substring(slash + 1) : path;
+            try {
+                seg = java.net.URLDecoder.decode(seg, "UTF-8");
+            } catch (Throwable t) { }
+            /*
+             * 不要在这里按 '#' 截断。
+             *
+             * URL.getPath() 已经排除了 fragment（未编码的 # 及其后内容不会出现），
+             * 所以 path 里出现 '#' 只可能是原本写成 %23 的合法字符 ——
+             * 明日方舟资源名就有 build_char_128_plosis_epoque#3.png 这种。
+             * 之前误截导致文件名变成 build_char_128_plosis_epoque，扩展名也丢了。
+             */
+            return seg;
+        } catch (Throwable t) {
+            return "";
+        }
     }
 
     /** 从 URL 取扩展名（含 .tar.gz 这种双扩展）。 */
     public static String guessExt(String url) {
         try {
-            String path = url;
-            int q = path.indexOf('?');
-            if (q >= 0) path = path.substring(0, q);
-            String low = path.toLowerCase();
+            String seg = lastPathSegment(url).toLowerCase();
+            if (seg.length() == 0) return "";
             String[] dual = {".tar.gz", ".tar.bz2", ".tar.xz"};
-            for (String d : dual) if (low.endsWith(d)) return d;
-            int dot = low.lastIndexOf('.');
-            int slash = low.lastIndexOf('/');
-            if (dot > slash && dot >= 0) return low.substring(dot);
+            for (String d : dual) if (seg.endsWith(d)) return d;
+            int dot = seg.lastIndexOf('.');
+            if (dot > 0) return seg.substring(dot);
         } catch (Throwable t) { }
         return "";
     }

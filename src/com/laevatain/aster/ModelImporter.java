@@ -55,6 +55,24 @@ public final class ModelImporter {
                         cb.onDone(false, ctx.getString(R.string.import_no_url), added);
                         return;
                     }
+
+                    // 先把「网页目录地址」展开成真实文件直链。
+                    // 用户经常直接粘 /tree/ 页面地址，那是 HTML，下载下来识别不出模型。
+                    List<String> urls0 = urls;
+                    boolean hasDir = false;
+                    for (String u : urls0) {
+                        RepoDir.Parsed rp = RepoDir.parse(u);
+                        if (rp != null && rp.isDir()) { hasDir = true; break; }
+                    }
+                    if (hasDir) {
+                        cb.onStage(ctx.getString(R.string.import_expanding));
+                        List<String> expanded = RepoDir.expandAll(urls0);
+                        if (expanded.size() > urls0.size()) {
+                            LogCat.log(ctx, "HTTP", "目录已展开为 " + expanded.size() + " 个文件");
+                            urls0 = expanded;
+                        }
+                    }
+                    final List<String> urls = urls0;
                     work = new File(ctx.getCacheDir(), "import_" + System.currentTimeMillis());
                     work.mkdirs();
                     File dl = new File(work, "dl");
@@ -99,12 +117,21 @@ public final class ModelImporter {
                                 @Override public boolean isCancelled() { return cb.isCancelled(); }
                             });
                         } else {
-                            // 单文件：放进按文件名命名的目录（Spine 的三个文件同名，天然归到一起）
+                            /*
+                             * 单文件：放进按文件名命名的目录。
+                             *
+                             * Spine 三件套共用同一个 basename（xxx.skel/.atlas/.png），
+                             * 所以「去掉扩展名当目录名」天然能把它们归到一起。
+                             *
+                             * 注意不能用 ModelStore.sanitize：它会把 '#' 换成 '_'，
+                             * 而明日方舟的资源名里有 epoque#3 这种，转义后
+                             * 三件套的 basename 就不再一致，会被拆成三个目录。
+                             */
                             String base = f.getName();
                             int dot = base.lastIndexOf('.');
                             if (dot > 0) base = base.substring(0, dot);
                             // .tar.gz 之类已在 isArchive 分支处理；这里处理 .skel/.atlas/.png/.json
-                            File sub = new File(unpack, ModelStore.sanitize(base));
+                            File sub = new File(unpack, Downloader.safeFileName(base));
                             sub.mkdirs();
                             ModelStore.copyTree(f, new File(sub, f.getName()));
                             totalFiles++;

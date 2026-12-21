@@ -246,4 +246,5 @@
     <string name="dialog_batch_delete">删除选中</string>
     <string name="toast_batch_deleted">已删除 %1$d 个模型</string>
 
+    <string name="import_expanding">正在读取仓库目录…</string>
 </resources>

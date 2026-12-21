@@ -251,4 +251,5 @@
     <string name="dialog_batch_delete">Delete selected</string>
     <string name="toast_batch_deleted">Deleted %1$d model(s)</string>
 
+    <string name="import_expanding">Reading the repository directory…</string>
 </resources>

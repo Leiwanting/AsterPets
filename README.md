@@ -88,10 +88,25 @@
 
 ### 下载导入
 - 粘贴模型直链（Spine 三件套 / Live2D json+png）
+- **粘贴仓库目录地址**：自动调 GitHub / Gitee 的 contents API 递归展开成文件列表
+  - 支持 `https://github.com/o/r/tree/ref/path`、`https://gitee.com/o/r/tree/ref/path`
+  - 也支持 `blob` / `raw` 形式与 `raw.githubusercontent.com`
+  - 递归深度上限 4 层、最多 120 个文件，避免误点仓库根目录
+  - 只挑模型相关后缀（`.skel` / `.atlas` / `.png` / `.json` / `.moc3`），不拉 README
 - 粘贴压缩包链接，自动下载 → 解压 → 识别 → 安装
 - 支持格式：`zip` / `7z` / `rar`（含 RAR5）/ `tar` / `tar.gz` / `tar.bz2` / `tar.xz` / `gz` / `bz2` / `xz`
-- 自动在压缩包内递归查找模型
+- 自动在压缩包内递归查找模型，同一目录多套模型会全部识别
 - 导入后用设备端真实渲染生成缩略图
+
+> **⚠️ 文件名必须保持原样**
+>
+> 明日方舟的资源名里有 `#`（如 `build_char_128_plosis_epoque#3.png`），
+> 而 atlas 文件内部引用的贴图名就是这个原文。
+> 下载时如果把它 sanitize 成 `_`，落盘文件名与 atlas 引用对不上，纹理必然 404。
+> 所以 `Downloader.guessName()` 只做「防路径穿越」的最小替换，其余字符一律保留。
+>
+> 另外 Gitee contents API 返回的 `download_url` 里 `#` 是**未编码**的，
+> 直接请求会被当成 URL fragment 截断。App 不用这个字段，统一自己拼 raw 直链并编码。
 
 ### 实时日志
 内置日志面板，支持：
