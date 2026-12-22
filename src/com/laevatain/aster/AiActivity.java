@@ -161,7 +161,32 @@ public class AiActivity extends Activity {
             }
         });
 
+        content.addView(hint(getString(R.string.ai_key_optional)));
         content.addView(hint(getString(R.string.ai_api_key_hint)));
+
+        // 自定义请求头 —— 聚合网关常需要（New-Api-User / X-Api-Key / HTTP-Referer 等）
+        final EditText headers = new EditText(this);
+        headers.setText(AiConfig.getHeaders(this));
+        headers.setHint(R.string.ai_headers_hint);
+        headers.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
+        headers.setTextColor(Theme.ink(this));
+        headers.setHintTextColor(Theme.faint(this));
+        headers.setGravity(Gravity.TOP | Gravity.START);
+        headers.setMinLines(3);
+        headers.setMaxLines(8);
+        headers.setPadding(dp(12), dp(9), dp(12), dp(9));
+        headers.setBackground(rounded(Theme.field(this), 10, Theme.line(this)));
+        headers.setTypeface(android.graphics.Typeface.MONOSPACE);
+        content.addView(labeled(getString(R.string.ai_headers), headers));
+        headers.setOnFocusChangeListener(new View.OnFocusChangeListener() {
+            @Override public void onFocusChange(View v, boolean hasFocus) {
+                if (!hasFocus) {
+                    AiConfig.setHeaders(AiActivity.this, headers.getText().toString());
+                    AiClient.clearCache();
+                }
+            }
+        });
+        content.addView(hint(getString(R.string.ai_headers_note)));
 
         // 测试连接 + 清除密钥
         LinearLayout row = new LinearLayout(this);
@@ -174,6 +199,7 @@ public class AiActivity extends Activity {
                 // 先把输入框里还没失焦的内容存掉
                 AiConfig.setBaseUrl(AiActivity.this, base.getText().toString());
                 AiConfig.setModel(AiActivity.this, model.getText().toString());
+                AiConfig.setHeaders(AiActivity.this, headers.getText().toString());
                 String k = key.getText().toString().trim();
                 if (k.length() > 0) {
                     AiConfig.setApiKey(AiActivity.this, k);

@@ -308,4 +308,8 @@
     <string name="ai_fallback_10">記得喝水喔。</string>
     <string name="ai_fallback_11">加油！</string>
     <string name="ai_back">返回</string>
+    <string name="ai_headers">自訂請求標頭</string>
+    <string name="ai_headers_hint">每行一個：名稱: 值</string>
+    <string name="ai_headers_note">可選。聚合網關用，例如 New-Api-User: 1 或 X-Api-Key: xxx。最後套用，可覆蓋上面的預設標頭。</string>
+    <string name="ai_key_optional">可留空 —— 本機網關（Ollama / LM Studio）和部分自建網關不需要金鑰</string>
 </resources>

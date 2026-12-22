@@ -128,8 +128,9 @@ public final class AiClient {
     private static Result fetchBatch(Context ctx, String characterName, int n) {
         String base = AiConfig.getBaseUrl(ctx);
         String model = AiConfig.getModel(ctx);
+        // key 允许为空：本地网关（Ollama / LM Studio）和关闭鉴权的聚合网关不需要
         String key = AiConfig.getApiKey(ctx);
-        if (base.length() == 0 || model.length() == 0 || key.length() == 0) {
+        if (base.length() == 0 || model.length() == 0) {
             return new Result(false, ctx.getString(R.string.ai_err_not_configured));
         }
 
@@ -156,8 +157,33 @@ public final class AiClient {
             conn.setReadTimeout(TIMEOUT_MS);
             conn.setDoOutput(true);
             conn.setRequestProperty("Content-Type", "application/json; charset=utf-8");
-            conn.setRequestProperty("Authorization", "Bearer " + key);
             conn.setRequestProperty("Accept", "application/json");
+
+            /*
+             * 认证头只在有 key 时才发。
+             *
+             * 不能无脑发 "Bearer "（空值）：Ollama 和部分聚合网关会对空 Bearer
+             * 返回 401，等于把「不需要 key」的网关给弄坏了。
+             */
+            if (key.length() > 0) {
+                conn.setRequestProperty("Authorization", "Bearer " + key);
+            }
+
+            /*
+             * 自定义请求头放在最后设置 —— 这样用户能覆盖上面任何一个默认值
+             * （比如有的网关用 X-Api-Key 而不是 Bearer，直接在这里写就能覆盖）。
+             */
+            int applied = 0;
+            for (String[] kv : AiConfig.parseHeaders(AiConfig.getHeaders(ctx))) {
+                try {
+                    conn.setRequestProperty(kv[0], kv[1]);
+                    applied++;
+                } catch (Throwable t) {
+                    // 非法头名/值会被 HttpURLConnection 抛异常，跳过这一条而不是整个失败
+                    LogCat.log(ctx, "AI", "bad header skipped: " + kv[0]);
+                }
+            }
+            if (applied > 0) LogCat.log(ctx, "AI", "applied " + applied + " custom header(s)");
 
             byte[] payload = body.toString().getBytes("UTF-8");
             conn.setFixedLengthStreamingMode(payload.length);

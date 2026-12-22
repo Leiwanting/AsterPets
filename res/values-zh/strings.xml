@@ -308,4 +308,8 @@
     <string name="ai_fallback_10">记得喝水哦。</string>
     <string name="ai_fallback_11">加油！</string>
     <string name="ai_back">返回</string>
+    <string name="ai_headers">自定义请求头</string>
+    <string name="ai_headers_hint">每行一个：名称: 值</string>
+    <string name="ai_headers_note">可选。聚合网关用，例如 New-Api-User: 1 或 X-Api-Key: xxx。最后应用，可覆盖上面的默认头。</string>
+    <string name="ai_key_optional">可留空 —— 本地网关（Ollama / LM Studio）和部分自建网关不需要 key</string>
 </resources>
