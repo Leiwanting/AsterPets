@@ -85,6 +85,7 @@ public class MainActivity extends Activity {
     @Override protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         CrashHandler.install(this);
+        enableWebViewDebugIfDebuggable();
         setContentView(R.layout.activity_main);
         // 显示版本号，方便确认装的是哪一版（Alpha 阶段频繁迭代）
         try {
@@ -149,6 +150,34 @@ public class MainActivity extends Activity {
     }
 
     // ------------------------------------------------------------- 基础工具
+
+    /**
+     * 只在 debuggable 构建里打开 WebView 远程调试。
+     *
+     * <p>为什么需要显式开：{@code WebView} 的 DevTools 连接默认是关的，
+     * 而且**不受** manifest 里 {@code android:debuggable} 标志影响 ——
+     * 必须调用 {@link android.webkit.WebView#setWebContentsDebuggingEnabled(boolean)}。
+     *
+     * <p>为什么用运行时标志判断：正式版不能开这个开关（等于把页面调试入口
+     * 暴露给任何插着 USB 的人）。所以只在 {@code FLAG_DEBUGGABLE} 为真时开，
+     * 这个标志由 manifest 的 {@code android:debuggable} 决定 ——
+     * 也就是说只有 debug 版 APK 才会走进来。
+     *
+     * <p>调试方法：手机连电脑 → 打开 USB 调试 → 桌面 Chrome 访问
+     * {@code chrome://inspect} → 选中本应用 → inspect，就能看到
+     * JS 报错、canvas 状态、网络请求。
+     */
+    private void enableWebViewDebugIfDebuggable() {
+        try {
+            boolean debuggable = (getApplicationInfo().flags
+                    & android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0;
+            if (debuggable) {
+                android.webkit.WebView.setWebContentsDebuggingEnabled(true);
+            }
+        } catch (Throwable t) {
+            // 调试开关开不了不影响正常使用
+        }
+    }
 
     private int dp(float v) { return Math.round(v * getResources().getDisplayMetrics().density); }
 

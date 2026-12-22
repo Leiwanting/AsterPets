@@ -147,6 +147,57 @@
 
 ---
 
+## 调试版（debug）
+
+每个 Release 除了正式版，还附一个 `-debug` 包。它和正式版**可以同时安装**，互不影响。
+
+| | 正式版 | debug 版 |
+|---|---|---|
+| 包名 | `com.laevatain.aster` | `com.laevatain.aster.debug` |
+| 应用名 | Aster桌宠 | Aster桌宠 Debug |
+| 版本名 | `1.0.0` | `1.0.0-debug` |
+| `android:debuggable` | false | **true** |
+| 签名 | 同一个密钥 | 同一个密钥 |
+| WebView 远程调试 | 关 | **开**（`chrome://inspect`） |
+
+### 它多了什么
+
+- **`adb logcat`** —— 看系统级日志，包括崩溃堆栈、WebView 报错
+- **`chrome://inspect`** —— 连上电脑的 Chrome，直接 inspect 桌宠的 WebView：
+  看 JS 报错、Canvas 状态、网络请求、改 CSS 实时试效果
+- **`run-as`** —— `adb shell run-as com.laevatain.aster.debug` 可以把
+  `files/aster.log`、`files/last_crash.txt` 拉出来
+
+### 怎么用
+
+```bash
+# 1. 手机开 USB 调试，连电脑
+adb devices
+
+# 2. 看日志（可以过滤）
+adb logcat -s AsterPet AsterPreviewSvc AsterLog
+
+# 3. 拉 App 内日志
+adb shell run-as com.laevatain.aster.debug cat files/aster.log > aster.log
+
+# 4. WebView 调试：电脑 Chrome 打开
+chrome://inspect
+# 找到 Aster桌宠 Debug → 点 inspect
+```
+
+> WebView 的 DevTools 连接**默认是关的**，而且不受 `android:debuggable` 影响 ——
+> 必须在代码里显式调 `WebView.setWebContentsDebuggingEnabled(true)`。
+> 本应用只在检测到 `FLAG_DEBUGGABLE` 时才开，所以正式版里这个入口始终关闭。
+
+### 本地构建 debug 版
+
+```bash
+ASTER_DEBUG=1 bash build.sh
+# 产物：build/Aster-v1.0.0-debug.apk
+```
+
+---
+
 ## 构建
 
 ### 1. 准备依赖

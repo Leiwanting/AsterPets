@@ -54,14 +54,19 @@ jobs:
             echo "未配置签名密钥，将由 build.sh 生成临时密钥（仅供测试，无法覆盖安装正式版）"
           fi
 
-      - name: 构建
+      - name: 构建正式版
         run: bash build.sh
+
+      - name: 构建 debug 版
+        # 包名带 .debug 后缀，可与正式版共存；debuggable=true 支持 adb / chrome://inspect
+        run: ASTER_DEBUG=1 bash build.sh
 
       - name: 校验 APK 签名
         run: |
-          APK=$(ls build/Aster-v*.apk | head -1)
-          echo "产物: $APK ($(du -h "$APK" | cut -f1))"
-          "$BUILD_TOOLS/apksigner" verify --verbose --min-sdk-version 21 "$APK"
+          for APK in build/Aster-v*.apk; do
+            echo "=== $APK ($(du -h "$APK" | cut -f1)) ==="
+            "$BUILD_TOOLS/apksigner" verify --verbose --min-sdk-version 21 "$APK" | head -4
+          done
 
       - name: 上传产物
         uses: actions/upload-artifact@v4

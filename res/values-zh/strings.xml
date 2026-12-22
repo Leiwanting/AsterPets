@@ -2,6 +2,7 @@
 <resources>
 
     <string name="app_name">Aster桌宠</string>
+    <string name="app_name_debug">Aster桌宠 Debug</string>
 
     <!-- ============================================================ 主界面 -->
     <string name="app_subtitle">桌面宠物</string>

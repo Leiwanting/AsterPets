@@ -90,8 +90,29 @@ else
 fi
 echo "$VER_NAME $VER_CODE" > "$CODE_FILE"
 
-APK_NAME="Aster-v${VER_NAME}.apk"
-echo "[ver] $VER_NAME (code $VER_CODE)"
+# ---- 变体：正式版 / debug 版 ----
+# ASTER_DEBUG=1 时产出「可共存」的调试包：
+#   - 包名加 .debug 后缀（不会顶掉正式版，两个能同时装）
+#   - android:debuggable=true（adb 能连、能看 logcat）
+#   - 版本名加 -debug 后缀
+#   - 应用名加「Debug」后缀（桌面上一眼能分清）
+#   - 代码里检测到 FLAG_DEBUGGABLE 会自动开 WebView 远程调试
+#     （chrome://inspect 能看到 JS 报错 / canvas 状态）
+ASTER_DEBUG=${ASTER_DEBUG:-0}
+if [ "$ASTER_DEBUG" = "1" ]; then
+  VARIANT="debug"
+  PKG_SUFFIX=".debug"
+  VER_SUFFIX="-debug"
+  DEBUG_FLAG="--debug-mode"          # 往 manifest 写 android:debuggable="true"
+  APK_NAME="Aster-v${VER_NAME}-debug.apk"
+else
+  VARIANT="release"
+  PKG_SUFFIX=""
+  VER_SUFFIX=""
+  DEBUG_FLAG=""
+  APK_NAME="Aster-v${VER_NAME}.apk"
+fi
+echo "[ver] $VER_NAME (code $VER_CODE) [$VARIANT]"
 
 # ---- android.jar ----
 AJAR=${AJAR:-}
@@ -134,7 +155,10 @@ if [ -z "$KS" ] || [ ! -f "$KS" ]; then
   KS="$SDK_DIR/aster_keystore.jks"
 fi
 
-rm -rf $OUT/compiled $OUT/gen $OUT/classes $OUT/dex $OUT/*.apk $OUT/*.idsig
+# 只清当前变体的产物，保留另一个变体的 APK
+# （否则「先 build 正式版、再 build debug 版」会把正式版删掉）
+rm -rf $OUT/compiled $OUT/gen $OUT/classes $OUT/dex $OUT/*.idsig
+rm -f "$OUT/$APK_NAME"
 mkdir -p $OUT/compiled $OUT/gen $OUT/classes $OUT/dex
 
 echo "[1/7] aapt2 compile"
@@ -143,14 +167,37 @@ $BT/aapt2 compile --dir res -o $OUT/compiled/res.zip
 echo "[2/7] aapt2 link"
 # 把 VERSION 同步进 manifest（构建时临时生成，不改源文件）
 sed -e "s/android:versionCode=\"[0-9]*\"/android:versionCode=\"$VER_CODE\"/" \
-    -e "s/android:versionName=\"[^\"]*\"/android:versionName=\"$VER_NAME\"/" \
+    -e "s/android:versionName=\"[^\"]*\"/android:versionName=\"${VER_NAME}${VER_SUFFIX}\"/" \
     AndroidManifest.xml > $OUT/AndroidManifest.xml
+
+# ---- debug 变体：改包名 + 改应用名 + 全限定类名 ----
+#
+# 包名改成 com.laevatain.aster.debug 后，manifest 里的 ".MainActivity"
+# 这种「相对名」会被解析成 com.laevatain.aster.debug.MainActivity ——
+# 但类其实还在 com.laevatain.aster 包里，启动会 ClassNotFoundException。
+# 所以必须同时把四个组件的 android:name 换成全限定名。
+#
+# 注意 aapt2 的 --rename-manifest-package 不能解决这个问题（它只改
+# package 属性），所以这里直接改 manifest 文本。
+if [ "$ASTER_DEBUG" = "1" ]; then
+  sed -i \
+    -e "s/package=\"com\.laevatain\.aster\"/package=\"com.laevatain.aster.debug\"/" \
+    -e "s/android:name=\"\.MainActivity\"/android:name=\"com.laevatain.aster.MainActivity\"/" \
+    -e "s/android:name=\"\.AboutActivity\"/android:name=\"com.laevatain.aster.AboutActivity\"/" \
+    -e "s/android:name=\"\.PetService\"/android:name=\"com.laevatain.aster.PetService\"/" \
+    -e "s/android:name=\"\.PreviewService\"/android:name=\"com.laevatain.aster.PreviewService\"/" \
+    -e "s|android:label=\"@string/app_name\"|android:label=\"@string/app_name_debug\"|" \
+    $OUT/AndroidManifest.xml
+fi
+
 $BT/aapt2 link -o $OUT/base.apk \
   --manifest $OUT/AndroidManifest.xml \
   -I $AJAR \
   --java $OUT/gen \
+  --custom-package com.laevatain.aster \
   --min-sdk-version 26 --target-sdk-version 30 \
-  --version-code $VER_CODE --version-name $VER_NAME \
+  --version-code $VER_CODE --version-name "${VER_NAME}${VER_SUFFIX}" \
+  $DEBUG_FLAG \
   $OUT/compiled/res.zip
 
 echo "[3/7] javac"
