@@ -44,11 +44,11 @@
 
 ```bash
 bash tools/fetch-deps.sh   # 下载依赖
-echo "1.0.1" > VERSION
+echo "1.0.2" > VERSION
 bash build.sh
 ```
 
-产物在 `build/Aster-v1.0.1.apk`。
+产物在 `build/Aster-v1.0.2.apk`。
 
 ### 代码结构
 
@@ -85,7 +85,7 @@ src/com/laevatain/aster/
 
 ## 模型资源
 
-**请勿提交任何模型资源。** 本仓库不内置模型；游戏素材与 Live2D 示例模型的版权/许可都不允许再分发。
+**请勿提交版权不明的模型资源。** 内置明日方舟模型版权归鹰角网络，仅限非商业使用；Live2D 示例模型许可禁止再分发，不要提交。
 
 如果你想加模型，建议：
 - 用「下载导入」功能自己加载

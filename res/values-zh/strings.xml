@@ -173,7 +173,7 @@
     <string name="about_footer">Copyright © 2025 Laevatain\nAGPL-3.0-only</string>
     <string name="about_new_version_title">发现新版本 v%1$s</string>
     <string name="about_update_msg">当前 v%1$s  →  v%2$s%3$s\n\n%4$s</string>
-    <string name="about_thanks_body">本项目的实现离不开这些开源项目：\n\n· spine-webgl — Spine 3.8 WebGL 运行时\n· PixiJS 6.5 — 2D 渲染引擎\n· Live2D Cubism SDK 5.1 — Live2D 运行时\n· pixi-live2d-display — Live2D 与 Pixi 的桥接\n· MediaPipe FaceLandmarker — 人脸关键点检测\n· Apache Commons Compress — 解压 zip/7z/tar\n· junrar — RAR / RAR5 解压\n· XZ for Java — xz 解压\n\n本应用不内置任何模型；你导入的模型只保存在本机。</string>
+    <string name="about_thanks_body">本项目的实现离不开这些开源项目：\n\n· spine-webgl — Spine 3.8 WebGL 运行时\n· PixiJS 6.5 — 2D 渲染引擎\n· Live2D Cubism SDK 5.1 — Live2D 运行时\n· pixi-live2d-display — Live2D 与 Pixi 的桥接\n· MediaPipe FaceLandmarker — 人脸关键点检测\n· Apache Commons Compress — 解压 zip/7z/tar\n· junrar — RAR / RAR5 解压\n· XZ for Java — xz 解压\n\n内置模型素材来自明日方舟，版权归鹰角网络所有，仅限非商业用途。Live2D 官方示例模型因其许可禁止再分发，不予内置。</string>
     <string name="about_third_party_body">spine-webgl — Spine Runtimes License\nPixiJS — MIT License\nLive2D Cubism SDK — Live2D Proprietary Software License\npixi-live2d-display — MIT License\nMediaPipe — Apache License 2.0\nApache Commons Compress — Apache License 2.0\njunrar — UnRAR License\nXZ for Java — Public Domain\nslf4j — MIT License\n\n完整许可证文本已随应用附带（点「查看详情」），仓库内也有 licenses/ 与 THIRD-PARTY.md。</string>
 
     <!-- ============================================================ 通知 / 服务 -->
@@ -315,7 +315,7 @@
     <string name="ai_err_truncated">回复在输出正文前就被截断了。建议换一个非推理模型，或调大 max_tokens。</string>
     <string name="err_no_model">没有可用的模型，请先导入：菜单 →「下载模型」</string>
     <string name="guide_no_model_title">还没有任何模型</string>
-    <string name="guide_no_model_body">出于版权考虑，AsterPets 不再内置任何模型。
+    <string name="guide_no_model_body">当前没有可用的模型。
 
 开始使用：打开菜单 →「下载模型」，粘贴仓库目录地址、文件直链或压缩包链接，App 会自动下载、解压并安装。</string>
     <string name="guide_no_model_btn">打开菜单</string>

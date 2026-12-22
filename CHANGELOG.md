@@ -8,15 +8,43 @@
 
 ---
 
+## [1.0.2] - 2026-12-22
+
+**订正版权判断**：加回 12 个明日方舟 Spine 模型，Live2D 示例模型继续不内置。
+
+### 变更
+
+- 加回 **12 个内置明日方舟 Spine 模型**（维什戴尔 5 + 阿米娅 2 + 陈 1 + 凯尔希 1 + 白面鸮 3）
+  及其预览图，开箱即用；`DEFAULT_ID` 恢复为 `Wisadel/1`
+- **Live2D 官方示例模型（Hiyori / Mao / 初音未来）继续不内置** ——
+  Live2D Free Material License 4.1.1 条明文 **No Redistribution**，与方舟素材条款不同
+- 订正 v1.0.1 里对上游条款的误述：Ark-Models 版权声明原文仅为
+  「版权归属上海鹰角网络有限公司所有。不得用于商业用途，不得损害版权方的利益。」，
+  **并未禁止再分发**；Ark-Models 自身全量公开、arkpets-lite 也内置白面鸮
+- README / THIRD-PARTY.md / licenses/README.md / 四语言应用文案同步更新
+
+### 保留（v1.0.1 已做）
+
+- `licenses/` 许可证原文目录 + APK 内 `assets/licenses/` + 关于页应用内阅读
+- Spine / pixi-live2d-display 版权头；Spine 不属于 AGPL 范围的说明
+- `ModelStore.find()`、`PetService.loadPage()` 的 null 兜底，无模型引导卡片
+
+### 版本号
+
+`versionCode` 10001 → 10002，可直接覆盖安装。
+
+---
+
 ## [1.0.1] - 2026-12-22
 
-合规整改：**不再内置任何模型**，补齐第三方许可证。
+合规整改：补齐第三方许可证，**暂时移除全部内置模型**（次日 1.0.2 订正后加回方舟模型）。
 
 ### 破坏性变更（重要）
 
 - **移除全部 15 个内置模型**（12 个明日方舟 Spine + 3 个 Live2D）。APK 从 ~31 MB 降到 ~7 MB。
   导入功能完全保留，模型改为由用户自行导入。原因见 README「模型需自行导入」与 `THIRD-PARTY.md`：
-  - 明日方舟素材版权归鹰角网络所有，上游 Ark-Models / Ark-Pets / arkpets-lite 均声明不授予再分发权
+  - ~~明日方舟素材版权归鹰角网络所有，上游 Ark-Models / Ark-Pets / arkpets-lite 均声明不授予再分发权~~
+  （**此句为误述，已在 1.0.2 订正**：Ark-Models 仅声明版权归属鹰角网络、禁止商用，未禁止再分发）
   - Live2D 示例模型受 Free Material License 约束，4.1.1 条是 **No Redistribution**
 - **删除 `docs/` 下三张截图**（内容是已移除的内置模型素材），新版截图待补
 - README 删除 Gitee `AsterPets-Models` 模型镜像仓库的说明

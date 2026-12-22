@@ -86,21 +86,35 @@ junrar 的核心是 Alexander L. Roshal 的 UnRAR 源码，遵循 **UnRAR Licens
 
 ## 模型资源
 
-**本仓库 / APK 不包含任何模型资源** —— 没有 `.skel`、`.atlas`、`.moc3`、`.model3.json`，
-也没有对应的贴图。
+### 内置：12 个明日方舟 Spine 模型
 
-v1.0.0 之前的版本曾内置 15 个模型，现已全部移除，原因：
+`assets/models/` 下的 `Wisadel`（5 套）、`Amiya`（2 套）、`Chen`、`Kalts`、`Ptilopsis`（3 套）
+及其预览图（`assets/models/previews/`）均提取自《明日方舟》。
 
-- **明日方舟等游戏模型**：版权归原权利方（© 鹰角网络 Hypergryph）所有。
-  上游的 Ark-Models / Ark-Pets / arkpets-lite 等项目都明确声明
-  「不授予任何游戏素材的再分发或商业使用权」，公开仓库内置 = 再分发，不合规。
-- **Live2D 官方示例模型**（Hiyori / Mao / 初音未来）：受 Live2D Free Material License 约束，
-  其 4.1.1 条是 **No Redistribution**，1.10 条对 "Redistribute" 的定义包含
-  「上传到服务器供第三方访问」，且注明 with or without consideration（免费开源也不例外）。
+- **版权归属**：© **上海鹰角网络有限公司（Hypergryph）**
+- **来源**：[isHarryh/Ark-Models](https://github.com/isHarryh/Ark-Models)（经
+  [DYXDQ/arkpets-lite](https://github.com/DYXDQ/arkpets-lite)）
+- **上游版权声明原文**：
+  > 本仓库中所有素材其版权归属上海鹰角网络有限公司所有。不得用于商业用途，不得损害版权方的利益。
+- 即上游**只禁止商用，并未禁止再分发**；Ark-Models 自身就是全量模型公开仓库，
+  arkpets-lite 也内置了白面鸮。本项目据此按「**非商业 + 标注版权归属**」内置，
+  **请勿将这些素材用于商业用途**。
 
-**现在的做法**：模型全部由用户自行导入（侧栏 → 下载模型），仅保存在用户设备本地
-（`files/models/`），不随仓库或 APK 分发。本应用不提供、不引导下载任何受版权保护的模型，
-也不会替用户判断模型的授权状态。
+### 不内置：Live2D 官方示例模型
+
+Hiyori / Mao / 初音未来 等 Live2D 示例模型**不随本仓库或 APK 分发**，原因与上面不同：
+
+- 受 **Live2D Free Material License** 约束，其 **4.1.1 条为 No Redistribution**（禁止再分发）；
+- 1.10 条对 "Redistribute" 的定义包含「上传到服务器供第三方访问」，
+  并注明 **with or without consideration**（免费、开源同样适用）。
+
+这是明文禁止，因此 v1.0.0 曾内置的这三个模型已永久移除，不再加回。
+想用请自行从 Live2D 官网下载后在 App 内导入。
+
+### 用户导入的模型
+
+仅保存在用户设备本地（`files/models/`），不随本仓库或 APK 分发。
+本应用不替用户判断导入模型的授权状态，请自行确认。
 
 ---
 

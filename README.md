@@ -2,8 +2,8 @@
 
 简约风格的 Android 桌面宠物。支持**明日方舟 Spine 模型**与 **Live2D 模型**，可实时调节大小、透明度、触摸区域，并支持摄像头人脸追踪驱动 Live2D。
 
-> **关于截图**：v1.0.0 起**不再内置任何模型**（版权原因，见[模型需自行导入](#模型需自行导入)）。
-> 之前 `docs/` 里的截图展示的是已移除的内置模型素材，已一并从仓库删除，新版截图待补。
+> **关于截图**：旧截图里含 Live2D 官方示例模型（其许可**明文禁止再分发**）与旧版界面，
+> 已从仓库删除；新版截图待补。
 
 <p align="center">
   <a href="https://github.com/Leiwanting/AsterPets/releases/latest"><img alt="版本" src="https://img.shields.io/github/v/release/Leiwanting/AsterPets?include_prereleases&label=VERSION"></a>
@@ -48,26 +48,42 @@
 - **Spine**：`spine-webgl.js` 3.8 运行时，支持明日方舟全部 Spine 骨骼动画
 - **Live2D**：`pixi.js` 6.5 + Cubism Core 5.1 + `pixi-live2d-display`（Cubism 4）
 
-### 模型需自行导入
+### 内置模型
 
-**本应用不内置任何模型**，也没有 `.skel` / `.atlas` / `.moc3` / 模型贴图。
-模型全部由用户自己导入，只保存在设备本机（`files/models/`），不随仓库或 APK 分发。
+共 **12 个明日方舟 Spine 模型**，开箱即用；也可以随时「下载模型」自行导入更多。
 
-> **为什么 v1.0.0 把 15 个内置模型全删了？**
+| 模型 | 类型 | 说明 |
+|---|---|---|
+| 维什戴尔 | Spine | 默认服装 |
+| 维什戴尔 | Spine | 忒斯特收藏/XV |
+| 维什戴尔 | Spine | 成就之星/IX |
+| 维什戴尔 | Spine | 动态立绘 |
+| 维什戴尔 | Spine | 动态立绘 · 忒斯特收藏/XV |
+| 阿米娅 | Spine | 默认服装 |
+| 阿米娅 | Spine | 见习联结者 |
+| 陈 | Spine | 默认服装 |
+| 凯尔希 | Spine | 默认服装 |
+| 白面鸮 | Spine | 默认服装 |
+| 白面鸮 | Spine | 见习联结者 |
+| 白面鸮 | Spine | 幽静 |
+
+> **版权说明：为什么只内置明日方舟模型**
 >
-> - **明日方舟等游戏模型**：版权归原权利方（© 鹰角网络 Hypergryph）。
->   上游的 Ark-Models / Ark-Pets / arkpets-lite 都明确声明「不授予任何游戏素材的再分发或商业使用权」，
->   把素材放进公开仓库和 APK 就是再分发 —— 不合规。
-> - **Live2D 官方示例模型**（Hiyori / Mao / 初音未来）：受 Live2D Free Material License 约束，
->   其 4.1.1 条是 **No Redistribution**，1.10 条对 "Redistribute" 的定义明确包含
->   「上传到服务器供第三方访问」，且注明 with or without consideration（免费开源也不例外）。
-> - **Spine Runtimes** 也一样：官方 FAQ 说它「不能以 GPL/LGPL/BSD/MIT 等任何协议发布」，
->   再分发还必须附带许可证与版权声明，所以 `licenses/` 里放了原文、APK 里也打了副本。
+> - **明日方舟模型**：素材版权归 **鹰角网络（Hypergryph）** 所有。上游
+>   [Ark-Models](https://github.com/isHarryh/Ark-Models) 的版权声明原文是
+>   「本仓库中所有素材其版权归属上海鹰角网络有限公司所有。不得用于商业用途，不得损害版权方的利益。」
+>   —— **只禁商用，没有禁止再分发**。它本身就是全量模型公开仓库（约 1.1 GB），
+>   [arkpets-lite](https://github.com/DYXDQ/arkpets-lite) 也内置了白面鸮。
+>   本项目按「**非商业 + 标注版权归属**」使用，请勿商用。
+> - **Live2D 官方示例模型**（Hiyori / Mao / 初音未来）：**不内置**。
+>   Live2D Free Material License 4.1.1 条是 **No Redistribution**，1.10 条把
+>   「上传到服务器供第三方访问」也算再分发，且 with or without consideration（免费开源也不例外）。
+>   这是明文禁止，和明日方舟的「仅禁商用」不是一回事。想用就去 Live2D 官网下载后自行导入。
+> - **Spine Runtimes**：官方 FAQ 明确「不能以 GPL/LGPL/BSD/MIT 等任何协议发布」，
+>   再分发必须附带许可证与版权声明，所以 `licenses/` 里有原文、APK 里也打了副本。
 >
-> 参考了一圈移动端 Live2D 桌宠项目（deskpet / NyaDeskPetAPP / pet-agent 等），
-> 没有一个把 Live2D 示例模型内置进仓库。
->
-> 想用哪个模型，自己导入就好 —— 导入功能完全保留（直链 / 仓库目录 / 压缩包都行）。
+> 历史：v1.0.1 曾把 15 个内置模型全部移除（当时误读了上游条款）；
+> v1.0.2 按上面的真实条款把 12 个明日方舟模型加回，Live2D 三个不加。
 
 ### 桌宠行为
 - 随机状态机：待机 / 走动 / 坐下 / 睡觉 / 特殊动作
@@ -153,7 +169,7 @@
 |---|---|---|
 | 包名 | `com.laevatain.aster` | `com.laevatain.aster.debug` |
 | 应用名 | Aster桌宠 | Aster桌宠 Debug |
-| 版本名 | `1.0.1` | `1.0.1-debug` |
+| 版本名 | `1.0.2` | `1.0.2-debug` |
 | `android:debuggable` | false | **true** |
 | 签名 | 同一个密钥 | 同一个密钥 |
 | WebView 远程调试 | 关 | **开**（`chrome://inspect`） |
@@ -191,7 +207,7 @@ chrome://inspect
 
 ```bash
 ASTER_DEBUG=1 bash build.sh
-# 产物：build/Aster-v1.0.1-debug.apk
+# 产物：build/Aster-v1.0.2-debug.apk
 ```
 
 ---
@@ -241,11 +257,11 @@ export ASTER_KS_ALIAS=youralias
 ### 4. 构建
 
 ```bash
-echo "1.0.1" > VERSION
+echo "1.0.2" > VERSION
 bash build.sh
 ```
 
-产物：`build/Aster-v1.0.1.apk`（v1 + v2 + v3 签名）
+产物：`build/Aster-v1.0.2.apk`（v1 + v2 + v3 签名）
 
 ### 版本号规则
 
@@ -276,6 +292,7 @@ assets/
   face-map.js               # MediaPipe blendshape → Live2D 参数映射
   l2d/                      # pixi.js + Cubism Core + pixi-live2d-display
   face/                     # MediaPipe 模型（wasm + task）
+  models/                   # 内置模型（12 个明日方舟 Spine）
 
 src/com/laevatain/aster/
   MainActivity.java         # 主界面：模型列表 + 抽屉 + 导入面板
@@ -405,11 +422,11 @@ public static void requestAll(Context c, List<String> ids) {
 
 原地址失败时自动换下一个，无需手动处理。
 
-> **⚠️ 不要再把别人的模型素材传到自己仓库里**
+> **关于 Gitee 镜像仓库 `AsterPets-Models`**
 >
-> 之前 `AsterPets-Models` 这个 Gitee 仓库用来镜像过游戏模型，现已不再提供。
-> 镜像仓库只放**你自己有权分发**的东西。需要加速的话，直接粘原始仓库地址即可，
-> App 会自动走下面的镜像回退链。
+> 该仓库之前镜像了 `DYXDQ/arkpets-lite` 的白面鸮 3 套皮肤（`res/Ptilopsis/{1,2,3}`），
+> 现已清空，仅保留作自有素材仓库。需要导入模型时，直接粘贴原始仓库地址即可，
+> App 会自动走上面的镜像回退链（Gitee 回退只针对公开镜像，不再依赖该仓库）。
 
 ## 交流
 
@@ -424,8 +441,10 @@ public static void requestAll(Context c, List<String> ids) {
 ## 免责声明
 
 - 本项目的**代码**以 AGPL-3.0-only 授权
-- **本仓库与 APK 不包含任何模型资源**；用户自行导入的模型版权归其原权利人所有，
-  请自行确认授权，勿用于商业用途
+- **内置模型素材**来自《明日方舟》，版权归 **鹰角网络（Hypergryph）** 所有。
+  上游 Ark-Models 仅要求**非商业使用**、不损害版权方利益，**请勿商用**
+- **不内置任何 Live2D 示例模型**（Hiyori / Mao / 初音未来）：Live2D Free Material License
+  明文禁止再分发。用户自行导入的模型版权归其原权利人所有，请自行确认授权
 - **Spine Runtimes**（`assets/spine-webgl.js`）**不属于 AGPL 范围**，单独按
   [Spine Runtimes License](licenses/Spine-Runtimes-License-Agreement.txt) 授权。
   该协议与 AGPL-3.0 不兼容，且要求再分发时附带许可证与版权声明（原文在 `licenses/`）

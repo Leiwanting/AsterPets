@@ -206,7 +206,7 @@ public class MainActivity extends Activity {
 
         // 搜索框只在模型较多时才有意义，少的时候隐藏省空间
         List<Model> importedAll = ModelStore.imported(this);
-        if (importedAll.size() > 8) modelList.addView(searchBar());
+        if (importedAll.size() + ModelStore.BUILTIN.size() > 8) modelList.addView(searchBar());
 
         String q = searchQuery == null ? "" : searchQuery.trim().toLowerCase(java.util.Locale.ROOT);
         boolean filtering = q.length() > 0;
@@ -226,16 +226,26 @@ public class MainActivity extends Activity {
             sortByRecent(imported);
         }
 
-        // 内置模型已全部移除（版权原因），这里只在有内置模型时才显示该分区
-        if (builtin.size() > 0) {
+        // 内置模型分区（v1.0.2 起内置 12 个明日方舟 Spine 模型）
+        if (builtin.size() > 0 || !filtering) {
             modelList.addView(sectionLabel(getString(R.string.section_builtin)));
+            if (builtin.isEmpty()) {
+                modelList.addView(emptyHint(getString(R.string.log_no_category)));
+            }
             for (Model m : builtin) modelList.addView(modelCard(m, m.id.equals(cur)));
         }
         if (imported.size() > 0 || !filtering) {
             modelList.addView(importedHeader(importedAll.size()));
             if (importedAll.isEmpty()) {
-                // 一个模型都没有：给明确的引导，而不是一行灰字
-                modelList.addView(emptyStateGuide());
+                if (ModelStore.BUILTIN.isEmpty()) {
+                    // 一个模型都没有（含内置）：给明确的引导，而不是一行灰字
+                    modelList.addView(emptyStateGuide());
+                } else {
+                    // 有内置模型，只是还没导入过：一行轻提示即可
+                    TextView hint = text(getString(R.string.hint_import_empty), 12, Theme.muted(this), false);
+                    hint.setPadding(dp(6), dp(4), dp(6), dp(14));
+                    modelList.addView(hint);
+                }
             } else {
                 for (Model m : imported) modelList.addView(modelCard(m, m.id.equals(cur)));
             }

@@ -19,10 +19,10 @@ Apache Commons Compress 1.12、XZ for Java 1.9、SLF4J 1.7.36、MediaPipe FaceLa
 
 ## 关于模型素材
 
-**本仓库不包含任何模型素材**（`.skel` / `.atlas` / `.moc3` / 模型贴图）。
+- **内置 12 个明日方舟 Spine 模型**（`assets/models/`）：版权归 **鹰角网络（Hypergryph）** 所有。
+  上游 Ark-Models 的版权声明只禁止**商业用途**、未禁止再分发，故按「非商业 + 署名」内置。
+- **不内置 Live2D 官方示例模型**（Hiyori / Mao / 初音未来）：Live2D Free Material License
+  4.1.1 条为 **No Redistribution**，明文禁止再分发。
+- 用户导入的模型仅存在于用户设备本地（`files/models/`），不随本仓库或 APK 分发。
 
-- 明日方舟等游戏模型：版权归原权利方所有，本仓库不分发、不提供下载链接。
-- Live2D 官方示例模型（Hiyori / Mao / 初音未来）：受 Live2D Free Material License
-  约束，其 4.1.1 条为 **No Redistribution**，本仓库不分发。
-
-用户导入的模型仅存在于用户设备本地（`files/models/`），不随本仓库或 APK 分发。
+详见 [`THIRD-PARTY.md`](../THIRD-PARTY.md) 的「模型资源」一节。
