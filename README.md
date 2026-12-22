@@ -18,10 +18,10 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/Leiwanting/AsterPets/releases/latest"><img alt="最新版本" src="https://img.shields.io/github/v/release/Leiwanting/AsterPets?include_prereleases&label=release"></a>
-  <a href="https://github.com/Leiwanting/AsterPets/releases"><img alt="下载量" src="https://img.shields.io/github/downloads/Leiwanting/AsterPets/total"></a>
-  <a href="LICENSE"><img alt="许可证" src="https://img.shields.io/badge/license-AGPL--3.0--only-blue"></a>
-  <img alt="最低版本" src="https://img.shields.io/badge/Android-8.0%2B-brightgreen">
+  <a href="https://github.com/Leiwanting/AsterPets/releases/latest"><img alt="版本" src="https://img.shields.io/github/v/release/Leiwanting/AsterPets?include_prereleases&label=VERSION"></a>
+  <a href="LICENSE"><img alt="许可证" src="https://img.shields.io/github/license/Leiwanting/AsterPets?label=LICENSE"></a>
+  <img alt="最低系统版本" src="https://img.shields.io/badge/ANDROID-8.0%2B-3DDC84?logo=android&logoColor=white">
+  <img alt="主要语言" src="https://img.shields.io/badge/JAVA-007396?logo=openjdk&logoColor=white">
 </p>
 
 <p align="center">
