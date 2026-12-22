@@ -22,6 +22,7 @@
   <a href="LICENSE"><img alt="许可证" src="https://img.shields.io/github/license/Leiwanting/AsterPets?label=LICENSE"></a>
   <img alt="最低系统版本" src="https://img.shields.io/badge/ANDROID-8.0%2B-3DDC84?logo=android&logoColor=white">
   <img alt="主要语言" src="https://img.shields.io/badge/JAVA-007396?logo=openjdk&logoColor=white">
+  <img alt="构建所需 JDK" src="https://img.shields.io/badge/OPENJDK-17%2B-007396?logo=openjdk&logoColor=white">
 </p>
 
 <p align="center">
