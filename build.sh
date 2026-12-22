@@ -258,6 +258,27 @@ for f in /tmp/aster_assets_part_*; do
 done
 # 目录条目：aapt add 传目录路径会写入以 / 结尾的条目
 $BT/aapt add $OUT/unsigned.apk $(sed 's|$|/|' /tmp/aster_dirs.txt | tr '\n' ' ') >/dev/null 2>&1 || true
+
+# 许可证原文一并打进 APK（assets/licenses/）
+# Spine Runtimes License (c) 明确要求「再分发时必须附带许可证与版权声明」，
+# 应用内「关于 → 第三方许可证」会直接读这里的文本。
+# 源文件就是仓库根目录的 licenses/，不额外维护副本。
+LICSTAGE=$OUT/licstage
+rm -rf "$LICSTAGE"
+mkdir -p "$LICSTAGE/assets/licenses"
+cp licenses/*.txt "$LICSTAGE/assets/licenses/" 2>/dev/null || true
+APKABS="$PWD/$OUT/unsigned.apk"
+if [ -n "$(ls -A "$LICSTAGE/assets/licenses" 2>/dev/null)" ]; then
+  ( cd "$LICSTAGE" \
+    && find assets -type f | sort > /tmp/aster_lic.txt \
+    && split -l 40 /tmp/aster_lic.txt /tmp/aster_lic_part_ \
+    && for f in /tmp/aster_lic_part_*; do
+         $BT/aapt add "$APKABS" $(cat "$f" | tr '\n' ' ') >/dev/null 2>&1 || true
+       done \
+    && $BT/aapt add "$APKABS" assets/licenses/ >/dev/null 2>&1 || true )
+  echo "  已打包许可证文本 $(ls "$LICSTAGE/assets/licenses" | wc -l | tr -d ' ') 份 → assets/licenses/"
+fi
+
 (cd $OUT/dex && $BT/aapt add ../unsigned.apk classes.dex 2>&1 | tail -1)
 
 echo "[6/7] zipalign"

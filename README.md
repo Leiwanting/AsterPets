@@ -2,20 +2,8 @@
 
 简约风格的 Android 桌面宠物。支持**明日方舟 Spine 模型**与 **Live2D 模型**，可实时调节大小、透明度、触摸区域，并支持摄像头人脸追踪驱动 Live2D。
 
-<p align="center">
-  <img src="docs/screenshot-main.png" width="30%" alt="主界面与桌宠" />
-  <img src="docs/screenshot-models.png" width="30%" alt="内置模型列表" />
-  <img src="docs/screenshot-drawer.png" width="30%" alt="设置抽屉" />
-</p>
-
-<p align="center">
-  <sub>内置模型列表 · 内置 + 已导入分组 · 显示与触摸设置</sub>
-</p>
-
-<p align="center">
-  <sub>⚠️ <code>docs/</code> 内的截图经过量化压缩以减小仓库体积，色彩与细节有损失，<br/>
-  实际效果请自行下载体验。</sub>
-</p>
+> **关于截图**：v1.0.0 起**不再内置任何模型**（版权原因，见[模型需自行导入](#模型需自行导入)）。
+> 之前 `docs/` 里的截图展示的是已移除的内置模型素材，已一并从仓库删除，新版截图待补。
 
 <p align="center">
   <a href="https://github.com/Leiwanting/AsterPets/releases/latest"><img alt="版本" src="https://img.shields.io/github/v/release/Leiwanting/AsterPets?include_prereleases&label=VERSION"></a>
@@ -36,11 +24,11 @@
 ## 特性
 
 ### 多语言
-简体中文 / 繁體中文 / English / 日本語，四种语言各 216 条文案完全对齐。
+简体中文 / 繁體中文 / English / 日本語，四种语言各 280 条文案完全对齐。
 
 - 默认跟随系统，也可在侧边栏「语言」里单独指定，切换即时生效（`recreate()` 重新走 `attachBaseContext`）
 - API 33+ 额外注册了 `localeConfig`，系统设置里能直接看到「应用语言」入口
-- 内置模型名与皮肤名也走资源，切语言后列表跟着变
+- 角色名与皮肤名也走资源，切语言后列表跟着变
 
 ### 深色模式
 跟随系统深浅色自动切换，`values-night/` 提供一整套配色。
@@ -60,26 +48,26 @@
 - **Spine**：`spine-webgl.js` 3.8 运行时，支持明日方舟全部 Spine 骨骼动画
 - **Live2D**：`pixi.js` 6.5 + Cubism Core 5.1 + `pixi-live2d-display`（Cubism 4）
 
-### 内置模型
-共 15 个：12 个 Spine + 3 个 Live2D。
+### 模型需自行导入
 
-| 模型 | 类型 | 说明 |
-|---|---|---|
-| 维什戴尔 | Spine | 默认服装 |
-| 维什戴尔 | Spine | 忒斯特收藏/XV |
-| 维什戴尔 | Spine | 成就之星/IX |
-| 维什戴尔 | Spine | 动态立绘 |
-| 维什戴尔 | Spine | 动态立绘 · 忒斯特收藏/XV |
-| 阿米娅 | Spine | 默认服装 |
-| 阿米娅 | Spine | 见习联结者 |
-| 陈 | Spine | 默认服装 |
-| 凯尔希 | Spine | 默认服装 |
-| 白面鸮 | Spine | 默认服装 |
-| 白面鸮 | Spine | 见习联结者 |
-| 白面鸮 | Spine | 幽静 |
-| Hiyori | Live2D | 官方示例模型 |
-| 初音未来 | Live2D | — |
-| Mao | Live2D | 猫娘，含 8 个表情 |
+**本应用不内置任何模型**，也没有 `.skel` / `.atlas` / `.moc3` / 模型贴图。
+模型全部由用户自己导入，只保存在设备本机（`files/models/`），不随仓库或 APK 分发。
+
+> **为什么 v1.0.0 把 15 个内置模型全删了？**
+>
+> - **明日方舟等游戏模型**：版权归原权利方（© 鹰角网络 Hypergryph）。
+>   上游的 Ark-Models / Ark-Pets / arkpets-lite 都明确声明「不授予任何游戏素材的再分发或商业使用权」，
+>   把素材放进公开仓库和 APK 就是再分发 —— 不合规。
+> - **Live2D 官方示例模型**（Hiyori / Mao / 初音未来）：受 Live2D Free Material License 约束，
+>   其 4.1.1 条是 **No Redistribution**，1.10 条对 "Redistribute" 的定义明确包含
+>   「上传到服务器供第三方访问」，且注明 with or without consideration（免费开源也不例外）。
+> - **Spine Runtimes** 也一样：官方 FAQ 说它「不能以 GPL/LGPL/BSD/MIT 等任何协议发布」，
+>   再分发还必须附带许可证与版权声明，所以 `licenses/` 里放了原文、APK 里也打了副本。
+>
+> 参考了一圈移动端 Live2D 桌宠项目（deskpet / NyaDeskPetAPP / pet-agent 等），
+> 没有一个把 Live2D 示例模型内置进仓库。
+>
+> 想用哪个模型，自己导入就好 —— 导入功能完全保留（直链 / 仓库目录 / 压缩包都行）。
 
 ### 桌宠行为
 - 随机状态机：待机 / 走动 / 坐下 / 睡觉 / 特殊动作
@@ -165,7 +153,7 @@
 |---|---|---|
 | 包名 | `com.laevatain.aster` | `com.laevatain.aster.debug` |
 | 应用名 | Aster桌宠 | Aster桌宠 Debug |
-| 版本名 | `1.0.0` | `1.0.0-debug` |
+| 版本名 | `1.0.1` | `1.0.1-debug` |
 | `android:debuggable` | false | **true** |
 | 签名 | 同一个密钥 | 同一个密钥 |
 | WebView 远程调试 | 关 | **开**（`chrome://inspect`） |
@@ -203,7 +191,7 @@ chrome://inspect
 
 ```bash
 ASTER_DEBUG=1 bash build.sh
-# 产物：build/Aster-v1.0.0-debug.apk
+# 产物：build/Aster-v1.0.1-debug.apk
 ```
 
 ---
@@ -253,11 +241,11 @@ export ASTER_KS_ALIAS=youralias
 ### 4. 构建
 
 ```bash
-echo "1.0.0" > VERSION
+echo "1.0.1" > VERSION
 bash build.sh
 ```
 
-产物：`build/Aster-v1.0.0.apk`（v1 + v2 + v3 签名）
+产物：`build/Aster-v1.0.1.apk`（v1 + v2 + v3 签名）
 
 ### 版本号规则
 
@@ -288,7 +276,6 @@ assets/
   face-map.js               # MediaPipe blendshape → Live2D 参数映射
   l2d/                      # pixi.js + Cubism Core + pixi-live2d-display
   face/                     # MediaPipe 模型（wasm + task）
-  models/                   # 内置模型
 
 src/com/laevatain/aster/
   MainActivity.java         # 主界面：模型列表 + 抽屉 + 导入面板
@@ -398,8 +385,8 @@ public static void requestAll(Context c, List<String> ids) {
 
 ## 已知问题
 
-- **Mao 模型**的 `ParamMouthOpenY` 不存在，口型参数是 `ParamA`（已在代码中兼容）
-- **Miku 模型**的 `LipSync` / `EyeBlink` 分组为空，依赖人脸追踪驱动
+- 部分 Live2D 模型（如 Mao）没有 `ParamMouthOpenY`，口型参数是 `ParamA`（已在代码中兼容）
+- 部分 Live2D 模型的 `LipSync` / `EyeBlink` 分组为空，只能依赖人脸追踪驱动
 - 躺/坐姿势时窗口不跟随，模型可能有偏移
 - 摄像头人脸追踪在快速切换模型时偶发 `Failed to fetch`（已加重试，未根治）
 
@@ -418,20 +405,11 @@ public static void requestAll(Context c, List<String> ids) {
 
 原地址失败时自动换下一个，无需手动处理。
 
-### Gitee 镜像仓库
-
-[laevataina/AsterPets-Models](https://gitee.com/laevataina/AsterPets-Models)
-
-目前镜像了 `DYXDQ/arkpets-lite` 的白面鸮 3 个皮肤。目录结构与 GitHub 保持一致（`res/Ptilopsis/{1,2,3}`），App 替换域名即可直接访问。
-
-> **⚠️ 仓库必须是公开的**
+> **⚠️ 不要再把别人的模型素材传到自己仓库里**
 >
-> Gitee 的 raw 链接对私有仓库无效：匿名请求会 404，App 的镜像回退会直接跳到 jsDelivr。
-> 如果你 fork 了这个项目，记得在 **仓库设置 → 基本信息 → 是否开源** 里选「公开」。
->
-> 另外 Gitee 现在会把 `/raw/` 请求 **302 重定向**到 `raw.giteeusercontent.com`（带签名 URL）。
-> App 的下载器已开启 `setInstanceFollowRedirects(true)`，实测 `Range` 头能正确透传，
-> 返回 206 且字节数正确，续传不受影响。
+> 之前 `AsterPets-Models` 这个 Gitee 仓库用来镜像过游戏模型，现已不再提供。
+> 镜像仓库只放**你自己有权分发**的东西。需要加速的话，直接粘原始仓库地址即可，
+> App 会自动走下面的镜像回退链。
 
 ## 交流
 
@@ -446,8 +424,18 @@ public static void requestAll(Context c, List<String> ids) {
 ## 免责声明
 
 - 本项目的**代码**以 AGPL-3.0-only 授权
-- **模型资源**（Spine / Live2D）版权归原权利人（鹰角网络、Live2D Inc. 等）所有，仅用于学习交流，请勿商用
-- 本项目与鹰角网络、Live2D Inc. 无任何关联
+- **本仓库与 APK 不包含任何模型资源**；用户自行导入的模型版权归其原权利人所有，
+  请自行确认授权，勿用于商业用途
+- **Spine Runtimes**（`assets/spine-webgl.js`）**不属于 AGPL 范围**，单独按
+  [Spine Runtimes License](licenses/Spine-Runtimes-License-Agreement.txt) 授权。
+  该协议与 AGPL-3.0 不兼容，且要求再分发时附带许可证与版权声明（原文在 `licenses/`）
+- **Live2D Cubism Core** 按 Live2D Proprietary Software License Agreement 授权（Redistributable Code）；
+  商业发布前请自行确认 Live2D 的发布许可要求
+- **junrar** 遵循 UnRAR License：只用于解压，不得用于重新实现 RAR 压缩算法
+  （原文见 [`licenses/UnRAR-License.txt`](licenses/UnRAR-License.txt)）
+- 完整的第三方组件与许可证清单见 [`THIRD-PARTY.md`](THIRD-PARTY.md)，
+  许可证原文在 [`licenses/`](licenses/)
+- 本项目与鹰角网络、Live2D Inc.、Esoteric Software 无任何关联
 
 ---
 

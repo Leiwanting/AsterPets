@@ -178,8 +178,8 @@
     <string name="about_footer">Copyright © 2025 Laevatain\nAGPL-3.0-only</string>
     <string name="about_new_version_title">New version v%1$s</string>
     <string name="about_update_msg">Current v%1$s  →  v%2$s%3$s\n\n%4$s</string>
-    <string name="about_thanks_body">This project would not exist without these open-source projects:\n\n· spine-webgl — Spine 3.8 WebGL runtime\n· PixiJS 6.5 — 2D rendering engine\n· Live2D Cubism SDK 5.1 — Live2D runtime\n· pixi-live2d-display — Live2D bridge for Pixi\n· MediaPipe FaceLandmarker — face landmark detection\n· Apache Commons Compress — zip/7z/tar extraction\n· junrar — RAR / RAR5 extraction\n· XZ for Java — xz extraction\n\nModel assets come from Arknights; copyright belongs to Hypergryph.</string>
-    <string name="about_third_party_body">spine-webgl — Spine Runtimes License\nPixiJS — MIT License\nLive2D Cubism SDK — Live2D Proprietary Software License\npixi-live2d-display — MIT License\nMediaPipe — Apache License 2.0\nApache Commons Compress — Apache License 2.0\njunrar — UnRAR License\nXZ for Java — Public Domain\nslf4j — MIT License\n\nFull license texts are in THIRD-PARTY.md in the repository.</string>
+    <string name="about_thanks_body">This project would not exist without these open-source projects:\n\n· spine-webgl — Spine 3.8 WebGL runtime\n· PixiJS 6.5 — 2D rendering engine\n· Live2D Cubism SDK 5.1 — Live2D runtime\n· pixi-live2d-display — Live2D bridge for Pixi\n· MediaPipe FaceLandmarker — face landmark detection\n· Apache Commons Compress — zip/7z/tar extraction\n· junrar — RAR / RAR5 extraction\n· XZ for Java — xz extraction\n\nNo models are bundled — models you import stay on your own device.</string>
+    <string name="about_third_party_body">spine-webgl — Spine Runtimes License\nPixiJS — MIT License\nLive2D Cubism SDK — Live2D Proprietary Software License\npixi-live2d-display — MIT License\nMediaPipe — Apache License 2.0\nApache Commons Compress — Apache License 2.0\njunrar — UnRAR License\nXZ for Java — Public Domain\nslf4j — MIT License\n\nFull license texts are bundled in the app (tap “View details”), and also in licenses/ + THIRD-PARTY.md in the repository.</string>
 
     <!-- ============================================================ 通知 / 服务 -->
     <string name="notif_channel">Pet running</string>
@@ -318,4 +318,10 @@
     <string name="ai_headers_note">Optional. For aggregator gateways, e.g. X-Api-Key: xxx (key without the Bearer prefix), HTTP-Referer: https://your.site (OpenRouter). Applied last, so they can override the defaults above.</string>
     <string name="ai_key_optional">Optional — local gateways (Ollama / LM Studio) and some self-hosted ones need no key</string>
     <string name="ai_err_truncated">The reply was cut off before any text came out. Try a model that isn\'t a reasoning model, or raise max_tokens.</string>
+    <string name="err_no_model">No model available. Import one first: menu → Download models.</string>
+    <string name="guide_no_model_title">No models yet</string>
+    <string name="guide_no_model_body">AsterPets ships without any bundled models, for licensing reasons.
+
+To get started: open the menu → “Download models”, then paste a repository folder link, a direct link, or an archive link. The app downloads, unpacks and sets it up automatically.</string>
+    <string name="guide_no_model_btn">Open menu</string>
 </resources>

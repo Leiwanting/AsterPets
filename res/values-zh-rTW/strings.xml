@@ -173,8 +173,8 @@
     <string name="about_footer">Copyright © 2025 Laevatain\nAGPL-3.0-only</string>
     <string name="about_new_version_title">發現新版本 v%1$s</string>
     <string name="about_update_msg">目前 v%1$s  →  v%2$s%3$s\n\n%4$s</string>
-    <string name="about_thanks_body">本專案的實作離不開這些開源專案：\n\n· spine-webgl — Spine 3.8 WebGL 執行環境\n· PixiJS 6.5 — 2D 繪製引擎\n· Live2D Cubism SDK 5.1 — Live2D 執行環境\n· pixi-live2d-display — Live2D 與 Pixi 的橋接\n· MediaPipe FaceLandmarker — 人臉關鍵點偵測\n· Apache Commons Compress — 解壓縮 zip/7z/tar\n· junrar — RAR / RAR5 解壓縮\n· XZ for Java — xz 解壓縮\n\n模型資源來自明日方舟，版權歸鷹角網路所有。</string>
-    <string name="about_third_party_body">spine-webgl — Spine Runtimes License\nPixiJS — MIT License\nLive2D Cubism SDK — Live2D Proprietary Software License\npixi-live2d-display — MIT License\nMediaPipe — Apache License 2.0\nApache Commons Compress — Apache License 2.0\njunrar — UnRAR License\nXZ for Java — Public Domain\nslf4j — MIT License\n\n完整授權條款文字見倉庫 THIRD-PARTY.md。</string>
+    <string name="about_thanks_body">本專案的實作離不開這些開源專案：\n\n· spine-webgl — Spine 3.8 WebGL 執行環境\n· PixiJS 6.5 — 2D 繪製引擎\n· Live2D Cubism SDK 5.1 — Live2D 執行環境\n· pixi-live2d-display — Live2D 與 Pixi 的橋接\n· MediaPipe FaceLandmarker — 人臉關鍵點偵測\n· Apache Commons Compress — 解壓縮 zip/7z/tar\n· junrar — RAR / RAR5 解壓縮\n· XZ for Java — xz 解壓縮\n\n本應用不內建任何模型；你匯入的模型只保存在本機。</string>
+    <string name="about_third_party_body">spine-webgl — Spine Runtimes License\nPixiJS — MIT License\nLive2D Cubism SDK — Live2D Proprietary Software License\npixi-live2d-display — MIT License\nMediaPipe — Apache License 2.0\nApache Commons Compress — Apache License 2.0\njunrar — UnRAR License\nXZ for Java — Public Domain\nslf4j — MIT License\n\n完整授權條款文字已隨應用附帶（點「查看詳情」），倉庫內也有 licenses/ 與 THIRD-PARTY.md。</string>
 
     <!-- ============================================================ 通知 / 服務 -->
     <string name="notif_channel">桌寵執行中</string>
@@ -313,4 +313,10 @@
     <string name="ai_headers_note">可選。聚合網關用。例：X-Api-Key: xxx（不用 Bearer 前綴的金鑰）、HTTP-Referer: https://你的站點（OpenRouter）。最後套用，可覆蓋上面的預設標頭。</string>
     <string name="ai_key_optional">可留空 —— 本機網關（Ollama / LM Studio）和部分自建網關不需要金鑰</string>
     <string name="ai_err_truncated">回覆在輸出正文前就被截斷了。建議換一個非推理模型，或調大 max_tokens。</string>
+    <string name="err_no_model">沒有可用的模型，請先匯入：選單 →「下載模型」</string>
+    <string name="guide_no_model_title">還沒有任何模型</string>
+    <string name="guide_no_model_body">出於版權考量，AsterPets 不再內建任何模型。
+
+開始使用：打開選單 →「下載模型」，貼上倉庫目錄位址、檔案直鏈或壓縮檔連結，App 會自動下載、解壓並安裝。</string>
+    <string name="guide_no_model_btn">打開選單</string>
 </resources>

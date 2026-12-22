@@ -173,8 +173,8 @@
     <string name="about_footer">Copyright © 2025 Laevatain\nAGPL-3.0-only</string>
     <string name="about_new_version_title">新しいバージョン v%1$s</string>
     <string name="about_update_msg">現在 v%1$s  →  v%2$s%3$s\n\n%4$s</string>
-    <string name="about_thanks_body">本プロジェクトは以下のオープンソースプロジェクトなしには実現できませんでした：\n\n· spine-webgl — Spine 3.8 WebGL ランタイム\n· PixiJS 6.5 — 2D レンダリングエンジン\n· Live2D Cubism SDK 5.1 — Live2D ランタイム\n· pixi-live2d-display — Live2D と Pixi のブリッジ\n· MediaPipe FaceLandmarker — 顔ランドマーク検出\n· Apache Commons Compress — zip/7z/tar の展開\n· junrar — RAR / RAR5 の展開\n· XZ for Java — xz の展開\n\nモデル素材はアークナイツ由来で、著作権は Hypergryph に帰属します。</string>
-    <string name="about_third_party_body">spine-webgl — Spine Runtimes License\nPixiJS — MIT License\nLive2D Cubism SDK — Live2D Proprietary Software License\npixi-live2d-display — MIT License\nMediaPipe — Apache License 2.0\nApache Commons Compress — Apache License 2.0\njunrar — UnRAR License\nXZ for Java — Public Domain\nslf4j — MIT License\n\nライセンス全文はリポジトリの THIRD-PARTY.md にあります。</string>
+    <string name="about_thanks_body">本プロジェクトは以下のオープンソースプロジェクトなしには実現できませんでした：\n\n· spine-webgl — Spine 3.8 WebGL ランタイム\n· PixiJS 6.5 — 2D レンダリングエンジン\n· Live2D Cubism SDK 5.1 — Live2D ランタイム\n· pixi-live2d-display — Live2D と Pixi のブリッジ\n· MediaPipe FaceLandmarker — 顔ランドマーク検出\n· Apache Commons Compress — zip/7z/tar の展開\n· junrar — RAR / RAR5 の展開\n· XZ for Java — xz の展開\n\nモデルは同梱していません。インポートしたモデルは端末内にのみ保存されます。</string>
+    <string name="about_third_party_body">spine-webgl — Spine Runtimes License\nPixiJS — MIT License\nLive2D Cubism SDK — Live2D Proprietary Software License\npixi-live2d-display — MIT License\nMediaPipe — Apache License 2.0\nApache Commons Compress — Apache License 2.0\njunrar — UnRAR License\nXZ for Java — Public Domain\nslf4j — MIT License\n\nライセンス全文はアプリに同梱（「詳細を見る」）、リポジトリの licenses/ と THIRD-PARTY.md にもあります。</string>
 
     <!-- ============================================================ 通知 / サービス -->
     <string name="notif_channel">ペット実行中</string>
@@ -313,4 +313,10 @@
     <string name="ai_headers_note">任意。集約ゲートウェイ向け。例: X-Api-Key: xxx（Bearer 接頭辞なしのキー）、HTTP-Referer: https://your.site（OpenRouter）。最後に適用され、上記の既定ヘッダーを上書きできます。</string>
     <string name="ai_key_optional">空欄可 — ローカルゲートウェイ（Ollama / LM Studio）や一部の自前ゲートウェイはキー不要</string>
     <string name="ai_err_truncated">本文が出力される前に応答が切り詰められました。推論モデル以外を使うか、max_tokens を増やしてください。</string>
+    <string name="err_no_model">使えるモデルがありません。まず取り込んでください: メニュー →「モデルをダウンロード」</string>
+    <string name="guide_no_model_title">モデルがまだありません</string>
+    <string name="guide_no_model_body">著作権上の理由により、AsterPets はモデルを同梱していません。
+
+使い方: メニュー →「モデルをダウンロード」を開き、リポジトリのディレクトリ URL、直リンク、またはアーカイブの URL を貼り付けてください。自動でダウンロード・展開・インストールします。</string>
+    <string name="guide_no_model_btn">メニューを開く</string>
 </resources>

@@ -326,6 +326,18 @@ public class AboutActivity extends Activity {
                 .show();
     }
 
+    /**
+     * 打包进 APK 的许可证文本（与仓库根目录 {@code licenses/} 同源，构建时由
+     * build.sh 一并打进去）。顺序即弹窗里的显示顺序。
+     */
+    private static final String[][] LOCAL_LICENSES = {
+            {"Spine-Runtimes-License-Agreement.txt", "Spine Runtimes License"},
+            {"UnRAR-License.txt", "junrar · UnRAR License"},
+            {"MIT-PixiJS.txt", "PixiJS · MIT License"},
+            {"MIT-pixi-live2d-display.txt", "pixi-live2d-display · MIT License"},
+            {"Live2D-Cubism-Core-NOTICE.txt", "Live2D Cubism Core · Notice"}
+    };
+
     private void showThirdParty() {
         new AlertDialog.Builder(this)
                 .setTitle(R.string.about_third_party)
@@ -333,9 +345,90 @@ public class AboutActivity extends Activity {
                 .setPositiveButton(R.string.dialog_close, null)
                 .setNeutralButton(R.string.about_view_details, new DialogInterface.OnClickListener() {
                     @Override public void onClick(DialogInterface d, int w) {
+                        showLicenseList();
+                    }
+                })
+                .show();
+    }
+
+    /** 应用内附带的许可证全文列表 */
+    private void showLicenseList() {
+        final java.util.ArrayList<String> files = new java.util.ArrayList<String>();
+        final java.util.ArrayList<String> titles = new java.util.ArrayList<String>();
+        for (String[] e : LOCAL_LICENSES) {
+            if (assetExists("licenses/" + e[0])) {
+                files.add(e[0]);
+                titles.add(e[1]);
+            }
+        }
+        if (files.isEmpty()) {
+            // 老构造物没有打包 licenses/ 时退回线上文档
+            openUrl(THIRD_PARTY);
+            return;
+        }
+        new AlertDialog.Builder(this)
+                .setTitle(R.string.about_third_party)
+                .setItems(titles.toArray(new String[0]), new DialogInterface.OnClickListener() {
+                    @Override public void onClick(DialogInterface d, int which) {
+                        showLicense(files.get(which), titles.get(which));
+                    }
+                })
+                .setPositiveButton(R.string.dialog_close, null)
+                .setNeutralButton(R.string.about_view_details, new DialogInterface.OnClickListener() {
+                    @Override public void onClick(DialogInterface d, int w) {
                         openUrl(THIRD_PARTY);
                     }
                 })
+                .show();
+    }
+
+    private boolean assetExists(String path) {
+        java.io.InputStream in = null;
+        try {
+            in = getAssets().open(path);
+            return true;
+        } catch (Throwable t) {
+            return false;
+        } finally {
+            try { if (in != null) in.close(); } catch (Throwable t) { }
+        }
+    }
+
+    /** 用可滚动的等宽文本展示一份许可证原文 */
+    private void showLicense(String file, String title) {
+        String text;
+        java.io.InputStream in = null;
+        try {
+            in = getAssets().open("licenses/" + file);
+            java.io.ByteArrayOutputStream bo = new java.io.ByteArrayOutputStream();
+            byte[] buf = new byte[4096];
+            int n;
+            while ((n = in.read(buf)) > 0) bo.write(buf, 0, n);
+            text = new String(bo.toByteArray(), "UTF-8");
+        } catch (Throwable t) {
+            Toast.makeText(this, R.string.about_open_failed, Toast.LENGTH_SHORT).show();
+            return;
+        } finally {
+            try { if (in != null) in.close(); } catch (Throwable t) { }
+        }
+
+        TextView tv = new TextView(this);
+        tv.setText(text);
+        tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
+        tv.setTextColor(ink());
+        tv.setTypeface(Typeface.MONOSPACE);
+        tv.setLineSpacing(dp(2), 1f);
+        tv.setPadding(dp(20), dp(6), dp(20), dp(6));
+        tv.setTextIsSelectable(true);
+
+        ScrollView sv = new ScrollView(this);
+        sv.addView(tv, new ViewGroup.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+
+        new AlertDialog.Builder(this)
+                .setTitle(title)
+                .setView(sv)
+                .setPositiveButton(R.string.dialog_close, null)
                 .show();
     }
 

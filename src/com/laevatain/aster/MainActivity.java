@@ -206,7 +206,7 @@ public class MainActivity extends Activity {
 
         // 搜索框只在模型较多时才有意义，少的时候隐藏省空间
         List<Model> importedAll = ModelStore.imported(this);
-        if (importedAll.size() + 15 > 8) modelList.addView(searchBar());
+        if (importedAll.size() > 8) modelList.addView(searchBar());
 
         String q = searchQuery == null ? "" : searchQuery.trim().toLowerCase(java.util.Locale.ROOT);
         boolean filtering = q.length() > 0;
@@ -226,19 +226,16 @@ public class MainActivity extends Activity {
             sortByRecent(imported);
         }
 
-        if (builtin.size() > 0 || !filtering) {
+        // 内置模型已全部移除（版权原因），这里只在有内置模型时才显示该分区
+        if (builtin.size() > 0) {
             modelList.addView(sectionLabel(getString(R.string.section_builtin)));
-            if (builtin.isEmpty()) {
-                modelList.addView(emptyHint(getString(R.string.log_no_category)));
-            }
             for (Model m : builtin) modelList.addView(modelCard(m, m.id.equals(cur)));
         }
         if (imported.size() > 0 || !filtering) {
             modelList.addView(importedHeader(importedAll.size()));
             if (importedAll.isEmpty()) {
-                TextView hint = text(getString(R.string.hint_import_empty), 12, Theme.muted(this), false);
-                hint.setPadding(dp(6), dp(4), dp(6), dp(14));
-                modelList.addView(hint);
+                // 一个模型都没有：给明确的引导，而不是一行灰字
+                modelList.addView(emptyStateGuide());
             } else {
                 for (Model m : imported) modelList.addView(modelCard(m, m.id.equals(cur)));
             }
@@ -314,8 +311,7 @@ public class MainActivity extends Activity {
                         }
                         if (n == 0) return;
                         if (curRemoved) {
-                            Prefs.setModel(MainActivity.this, ModelStore.DEFAULT_ID);
-                            if (PetService.isRunning()) sendService(PetService.ACTION_RELOAD);
+                            pickFallbackModel();
                         }
                         previewCache().evictAll();
                         buildModelList();
@@ -410,6 +406,55 @@ public class MainActivity extends Activity {
             if (focused != null) focused.requestFocus();
         }
     };
+
+    /**
+     * 「一个模型都没有」时的引导卡片。
+     *
+     * <p>内置模型因为版权原因已全部移除，所以新装用户看到的第一个界面就是这里。
+     * 必须说清楚「怎么导入」和「去哪找模型」，否则用户会以为 App 坏了。
+     */
+    private View emptyStateGuide() {
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setPadding(dp(16), dp(20), dp(16), dp(20));
+        box.setBackground(roundRect(Theme.field(this), 16, Theme.line(this)));
+
+        TextView title = text(getString(R.string.guide_no_model_title), 15,
+                Theme.ink(this), true);
+        title.setGravity(Gravity.CENTER);
+        box.addView(title);
+
+        TextView body = text(getString(R.string.guide_no_model_body), 12,
+                Theme.muted(this), false);
+        body.setGravity(Gravity.CENTER);
+        body.setLineSpacing(dp(4), 1f);
+        LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        blp.topMargin = dp(8);
+        box.addView(body, blp);
+
+        TextView btn = text(getString(R.string.guide_no_model_btn), 14,
+                0xFFFFFFFF, true);
+        btn.setGravity(Gravity.CENTER);
+        btn.setPadding(dp(20), dp(10), dp(20), dp(10));
+        btn.setBackground(roundRect(Theme.accent(this), 20, 0));
+        LinearLayout.LayoutParams glp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        glp.gravity = Gravity.CENTER_HORIZONTAL;
+        glp.topMargin = dp(14);
+        btn.setLayoutParams(glp);
+        btn.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { openDrawer(); }
+        });
+        box.addView(btn);
+
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        lp.topMargin = dp(6);
+        lp.bottomMargin = dp(14);
+        box.setLayoutParams(lp);
+        return box;
+    }
 
     private TextView emptyHint(String s) {
         TextView tv = text(s, 12, Theme.muted(this), false);
@@ -633,14 +678,28 @@ public class MainActivity extends Activity {
                     @Override public void onClick(DialogInterface d, int w) {
                         ModelStore.remove(MainActivity.this, m.id);
                         if (m.id.equals(Prefs.getModel(MainActivity.this))) {
-                            Prefs.setModel(MainActivity.this, ModelStore.DEFAULT_ID);
-                            if (PetService.isRunning()) sendService(PetService.ACTION_RELOAD);
+                            pickFallbackModel();
                         }
                         buildModelList();
                     }
                 })
                 .setNegativeButton(R.string.dialog_cancel, null)
                 .show();
+    }
+
+    /**
+     * 当前选中的模型被删掉后的兜底。
+     *
+     * <p>没有内置模型了，所以不能像以前那样回退到 {@link ModelStore#DEFAULT_ID}
+     * （现在是空串 = 「没选模型」）。这里改成：还有别的模型就选第一个，
+     * 一个都不剩才清空选择。清空后 {@link PetService#loadPage()} 会走
+     * 「没有可用模型」提示并停掉服务，不会 NPE。
+     */
+    private void pickFallbackModel() {
+        List<Model> rest = ModelStore.all(this);
+        String next = rest.isEmpty() ? ModelStore.DEFAULT_ID : rest.get(0).id;
+        Prefs.setModel(this, next);
+        if (PetService.isRunning()) sendService(PetService.ACTION_RELOAD);
     }
 
     // ---------------------------------------------------------------- 抽屉

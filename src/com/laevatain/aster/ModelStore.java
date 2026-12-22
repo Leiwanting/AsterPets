@@ -24,64 +24,36 @@ public final class ModelStore {
     private static final String TAG = "AsterModelStore";
     private static final String INDEX = "index.json";
 
-    /** 内置模型：维什戴尔全部 5 套 + 一个 Live2D 示例 */
-    public static final List<Model> BUILTIN;
+    /**
+     * 内置模型：<b>已清空</b>。
+     *
+     * <p>v1.0.0 之前这里注册了 15 个模型（12 个明日方舟 Spine + 3 个 Live2D）。
+     * 全部移除的原因：
+     *
+     * <ul>
+     *   <li><b>明日方舟模型</b>（维什戴尔 / 阿米娅 / 陈 / 凯尔希 / 白面鸮）：
+     *       版权归鹰角网络。上游项目（Ark-Models / Ark-Pets / arkpets-lite）
+     *       自身都明确声明「不授予任何游戏素材的再分发或商业使用权」。
+     *       公开仓库 + APK 内置 = 我们的再分发行为。</li>
+     *   <li><b>Live2D 示例模型</b>（Hiyori / Mao / 初音未来）：受
+     *       Live2D Free Material License 约束，其 4.1.1 条是
+     *       <b>No Redistribution</b> —— 明确禁止再分发，且 1.10 条对
+     *       "Redistribute" 的定义包含「上传到服务器供第三方访问」，
+     *       并注明 with or without consideration（免费开源也不例外）。</li>
+     * </ul>
+     *
+     * <p>现在模型全部由用户自行导入（抽屉 →「下载模型」），支持粘贴
+     * 仓库目录地址 / 直链 / 压缩包。导入功能与内置列表共用同一套
+     * {@link Model} 结构，所以对渲染侧没有影响。
+     *
+     * <p>保留这个空列表而不是删掉字段：{@link #all(Context)} /
+     * {@link #find(Context, String)} 等处仍在引用它。
+     */
+    public static final List<Model> BUILTIN = Collections.unmodifiableList(new ArrayList<Model>());
 
-    static {
-        List<Model> l = new ArrayList<Model>();
-        // 名字与皮肤用资源 id，切语言后自动跟着变
-        l.add(new Model("Wisadel/1", Model.KIND_SPINE, Model.SRC_ASSET,
-                R.string.model_wisadel, R.string.skin_default,
-                "models/Wisadel/1", "models/previews/Wisadel_1.png"));
-        l.add(new Model("Wisadel/2", Model.KIND_SPINE, Model.SRC_ASSET,
-                R.string.model_wisadel, R.string.skin_wisadel_2,
-                "models/Wisadel/2", "models/previews/Wisadel_2.png"));
-        l.add(new Model("Wisadel/3", Model.KIND_SPINE, Model.SRC_ASSET,
-                R.string.model_wisadel, R.string.skin_wisadel_3,
-                "models/Wisadel/3", "models/previews/Wisadel_3.png"));
-        l.add(new Model("Wisadel/4", Model.KIND_SPINE, Model.SRC_ASSET,
-                R.string.model_wisadel, R.string.skin_wisadel_4,
-                "models/Wisadel/4", "models/previews/Wisadel_4.png"));
-        l.add(new Model("Wisadel/5", Model.KIND_SPINE, Model.SRC_ASSET,
-                R.string.model_wisadel, R.string.skin_wisadel_5,
-                "models/Wisadel/5", "models/previews/Wisadel_5.png"));
-        l.add(new Model("Hiyori/1", Model.KIND_LIVE2D, Model.SRC_ASSET,
-                R.string.model_hiyori, R.string.skin_l2d_demo,
-                "models/Hiyori/1", "models/previews/Hiyori_1.png"));
-        l.add(new Model("Miku/1", Model.KIND_LIVE2D, Model.SRC_ASSET,
-                R.string.model_miku, R.string.skin_l2d_demo,
-                "models/Miku/1", "models/previews/Miku_1.png"));
-        l.add(new Model("Mao/1", Model.KIND_LIVE2D, Model.SRC_ASSET,
-                R.string.model_mao, R.string.skin_l2d_catgirl,
-                "models/Mao/1", "models/previews/Mao_1.png"));
+    /** 没有内置模型了；这个常量仅作为「未选择模型」时的哨兵值 */
+    public static final String DEFAULT_ID = "";
 
-        // ---- 其他干员（Spine）----
-        l.add(new Model("Amiya/1", Model.KIND_SPINE, Model.SRC_ASSET,
-                R.string.model_amiya, R.string.skin_default,
-                "models/Amiya/1", "models/previews/Amiya_1.png"));
-        l.add(new Model("Amiya/2", Model.KIND_SPINE, Model.SRC_ASSET,
-                R.string.model_amiya, R.string.skin_amiya_2,
-                "models/Amiya/2", "models/previews/Amiya_2.png"));
-        l.add(new Model("Chen/1", Model.KIND_SPINE, Model.SRC_ASSET,
-                R.string.model_chen, R.string.skin_default,
-                "models/Chen/1", "models/previews/Chen_1.png"));
-        l.add(new Model("Kalts/1", Model.KIND_SPINE, Model.SRC_ASSET,
-                R.string.model_kaltsit, R.string.skin_default,
-                "models/Kalts/1", "models/previews/Kalts_1.png"));
-        l.add(new Model("Ptilopsis/1", Model.KIND_SPINE, Model.SRC_ASSET,
-                R.string.model_ptilopsis, R.string.skin_default,
-                "models/Ptilopsis/1", "models/previews/Ptilopsis_1.png"));
-        l.add(new Model("Ptilopsis/2", Model.KIND_SPINE, Model.SRC_ASSET,
-                R.string.model_ptilopsis, R.string.skin_ptilopsis_2,
-                "models/Ptilopsis/2", "models/previews/Ptilopsis_2.png"));
-        l.add(new Model("Ptilopsis/3", Model.KIND_SPINE, Model.SRC_ASSET,
-                R.string.model_ptilopsis, R.string.skin_ptilopsis_3,
-                "models/Ptilopsis/3", "models/previews/Ptilopsis_3.png"));
-
-        BUILTIN = Collections.unmodifiableList(l);
-    }
-
-    public static final String DEFAULT_ID = "Wisadel/1";
 
     public static File modelsDir(Context c) {
         File f = new File(c.getApplicationContext().getFilesDir(), "models");
@@ -273,10 +245,16 @@ public final class ModelStore {
                 || s.startsWith("build_");
     }
 
+    /**
+     * 按 id 找模型。
+     *
+     * @return 找不到时返回 null（内置列表已空，不能再拿 BUILTIN.get(0) 兜底）——
+     *         调用方必须处理 null，典型做法是提示用户先导入模型
+     */
     public static Model find(Context c, String id) {
+        if (id == null) return null;
         for (Model m : all(c)) if (m.id.equals(id)) return m;
-        for (Model m : BUILTIN) if (m.id.equals(DEFAULT_ID)) return m;
-        return BUILTIN.get(0);
+        return null;
     }
 
     public static boolean exists(Context c, String id) {

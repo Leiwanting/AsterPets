@@ -8,6 +8,46 @@
 
 ---
 
+## [1.0.1] - 2026-12-22
+
+合规整改：**不再内置任何模型**，补齐第三方许可证。
+
+### 破坏性变更（重要）
+
+- **移除全部 15 个内置模型**（12 个明日方舟 Spine + 3 个 Live2D）。APK 从 ~31 MB 降到 ~7 MB。
+  导入功能完全保留，模型改为由用户自行导入。原因见 README「模型需自行导入」与 `THIRD-PARTY.md`：
+  - 明日方舟素材版权归鹰角网络所有，上游 Ark-Models / Ark-Pets / arkpets-lite 均声明不授予再分发权
+  - Live2D 示例模型受 Free Material License 约束，4.1.1 条是 **No Redistribution**
+- **删除 `docs/` 下三张截图**（内容是已移除的内置模型素材），新版截图待补
+- README 删除 Gitee `AsterPets-Models` 模型镜像仓库的说明
+
+### 新增
+
+- `licenses/` 目录：Spine Runtimes License、UnRAR License、PixiJS MIT、
+  pixi-live2d-display MIT、Live2D Cubism Core 声明 + 索引 `licenses/README.md`
+- `build.sh` 构建时把 `licenses/*.txt` 打进 APK 的 `assets/licenses/`
+- 关于页「第三方许可证 → 查看详情」可在应用内直接阅读许可证原文（等宽、可滚动、可选中）
+- `assets/spine-webgl.js` 补 Spine 版权头；`assets/l2d/cubism4.min.js` 补 MIT 版权头
+- 删除当前模型后自动回退到剩余模型里的第一个；一个都不剩才清空选择
+
+### 修复
+
+- `ModelStore.find()` 在空内置列表上 `get(0)` 会越界崩溃；现在返回 `null`
+- `PetService.loadPage()` 收到 `null` 模型会 NPE；现在提示「没有可用模型」并停止服务
+- 没有模型时主界面显示引导卡片，不再是一片空白
+
+### 许可证说明
+
+- Spine Runtimes License 与 AGPL-3.0 不兼容，`assets/spine-webgl.js` 单独按它授权、
+  不属于本项目 AGPL 范围；再分发时必须附带许可证与版权声明（已随 APK 打包）
+- `THIRD-PARTY.md` 重写：逐项标注许可证、仓库内文件路径与许可证原文位置
+
+### 版本号
+
+`versionCode` 10000 → 10001，可直接覆盖安装。
+
+---
+
 ## [1.0.0] - 2026-12-21
 
 首个正式版。从 `0.9.0-alpha` 毕业。

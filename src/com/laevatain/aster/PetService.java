@@ -739,6 +739,17 @@ public class PetService extends Service {
         state = STATE_IDLE;
         final int gen = ++loadGen;
         final Model m = ModelStore.find(this, Prefs.getModel(this));
+        /*
+         * 没有可用模型（内置已清空 + 用户还没导入）。
+         *
+         * 这里不能继续往下走 —— PetHtml.buildToFile(ctx, null, ...) 会 NPE。
+         * 提示用户去导入，然后停掉服务。
+         */
+        if (m == null) {
+            ToastUtil.show(this, getString(R.string.err_no_model));
+            stopEverything();
+            return;
+        }
         new Thread(new Runnable() { @Override public void run() {
             final java.io.File page = PetHtml.buildToFile(PetService.this, m, false);
             ui.post(new Runnable() { @Override public void run() {

@@ -1,3 +1,17 @@
+/**
+ * Spine Runtimes 3.8.75 (spine-webgl)
+ * Copyright (c) 2013-2026, Esoteric Software LLC
+ *
+ * This file is part of the Spine Runtimes and is licensed under the
+ * Spine Runtimes License Agreement, NOT under the AGPL-3.0 license
+ * that covers the rest of this project.
+ *
+ * Full license text: licenses/Spine-Runtimes-License-Agreement.txt
+ * https://esotericsoftware.com/spine-runtimes-license
+ *
+ * IMPORTANT: Use of the Spine Runtimes in a commercial product requires
+ * a Spine license from Esoteric Software LLC.
+ */
 var __extends = (this && this.__extends) || (function () {
 	var extendStatics = function (d, b) {
 		extendStatics = Object.setPrototypeOf ||
