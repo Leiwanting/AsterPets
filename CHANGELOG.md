@@ -1,0 +1,140 @@
+# 更新日志
+
+本项目遵循 [语义化版本](https://semver.org/lang/zh-CN/)。
+版本号来源是仓库根的 [`VERSION`](VERSION) 文件。
+
+> 完整 Release 说明（含下载链接）见
+> [GitHub Releases](https://github.com/Leiwanting/AsterPets/releases)。
+
+---
+
+## [1.0.0] - 2026-12-21
+
+首个正式版。从 `0.9.0-alpha` 毕业。
+
+### 新增
+
+- **调试版 APK**：每个 Release 附带 `-debug` 包，包名 `com.laevatain.aster.debug`，
+  可与正式版共存。开启 `android:debuggable` 和 WebView 远程调试，
+  方便有电脑的用户用 `adb logcat` / `chrome://inspect` 排查问题
+- **下载徽章与入口**：README 顶部补了版本 / 下载量 / 许可证徽章和下载链接
+- **社区文档**：`AUTHORS`、`CODE_OF_CONDUCT.md`、`SECURITY.md`、
+  `FAQ.md`、Issue / PR 模板
+- **`network_security_config.xml`**：默认禁止明文流量，只放行本机调试地址
+
+### 变更
+
+- 四语言 `app_subtitle` 去掉「Alpha」字样（正式版了）
+- README 版本号规则补充「正式版」与「预发布」两种形式
+- 文档示例版本号统一到 `1.0.0`
+- 截图更新为 v1.0.0 实机截图（含 v1.0.0 副标题）
+
+### 修复
+
+- **从文件导入 7z / rar / tar 全部失效**（Critical）—— 临时文件名丢了扩展名
+  被当成 zip 解析，只有 `.zip` 侥幸能用。新增 `ArchiveExtractor.archiveExt()`，
+  双段扩展（`.tar.gz` 等）整体保留
+- **内置预览图偏左上** —— 与手动生成的居中算法不一致。按 `PreviewService.save()`
+  的算法重排全部 15 张；缩放系数加上限 1.0，只缩小不放大
+- 从文件导入的临时文件永不删除（`finally` 里是空语句）
+- WebView 四项危险开关全关（页面走 `https://aster.local/` 拦截，从不用 `file://`）
+- 补 `shouldOverrideUrlLoading` 导航白名单
+- 导入校验收紧为只接受 https
+- AboutActivity 三处硬编码颜色（深色模式下分割线变亮白线）
+- RepoDir 撞上 GitHub API 限流时给出明确提示
+- 删除死代码 120 行（`PetHtml.build()` 系列、`Lang.applyToResources()`）
+
+### 版本号
+
+`versionCode` 从 alpha.32 的 `928` 升到 **`10000`**，可直接覆盖安装。
+
+---
+
+## [0.9.0-alpha.32] - 2026-12-21
+
+- **修复**：内置预览图偏左上，与手动生成的居中不一致
+  - 按 `PreviewService.save()` 的算法重排全部 15 张内置预览图
+  - 缩放系数上限 1.0，只缩小不放大（原来会被硬拉大导致锯齿）
+  - `PreviewService.save()` 同步加上同样的上限
+
+## [0.9.0-alpha.31] - 2026-12-21
+
+代码体检 8 项修复（安全 + 正确性）。
+
+- **Critical**：从文件导入 7z / rar / tar 全部失效（扩展名被 sanitize 掉）
+- **Major**：导入临时文件泄漏；WebView 危险开关；缺导航白名单；缺 network security config
+- **Minor**：AboutActivity 硬编码颜色；RepoDir 限流静默失败；死代码 120 行
+
+## [0.9.0-alpha.30] - 2026-12-21
+
+- **修复**：导入模型不自动生成缩略图（`ensureBuiltinPreviews` 只遍历 `BUILTIN`）
+- 缩略图文件名加短 hash 后缀，避免长 id 撞名
+- 新增 `ModelStore.hasRealPreview()` 判断「有没有真正的缩略图」
+
+## [0.9.0-alpha.29] - 2026-12-21
+
+- 老模型名称自动迁移（`build_char_128_plosis` → 白面鸮），不用重新导入
+- PreviewService 的 onReady / onError 都记入 `PREVIEW` 日志
+
+## [0.9.0-alpha.28] - 2026-12-21
+
+- 离屏窗口从 1x1 + alpha=0 改为 320x400dp + alpha=0.01（1x1 画不出模型）
+- 加 12 秒硬超时，避免队列永久卡死
+- 生成失败用贴图兜底
+- 「已是最新版本」从 AlertDialog 改为 Toast
+- 导入模型自动识别角色名
+
+## [0.9.0-alpha.27] - 2026-12-21
+
+- **修复闪退**：`PreviewService` 用 `startForegroundService()` 却没
+  `startForeground()` → `ForegroundServiceDidNotStartInTimeException`
+- 短任务改用 `startService()`
+- `onStartCommand` 首行加 `ensureForeground()` 兜底
+- 预览请求合并为批量
+
+## [0.9.0-alpha.26] - 2026-12-21
+
+大版本更新。
+
+- **多语言**：简体中文 / 繁體中文 / English / 日本語
+- **深色模式**：`values-night/` 整套配色
+- **崩溃捕获**：全局 `UncaughtExceptionHandler`
+- **搜索 / 最近排序 / 批量管理**
+- **定时自动隐藏**（支持跨零点）
+- 缩略图 LRU 缓存
+- `allowBackup=false`
+
+## [0.9.0-alpha.25] - 2026-12-21
+
+- 新增 Gitee 镜像源（下载优先级最高）
+
+## [0.9.0-alpha.24] - 2026-12-21
+
+- GitHub 下载自动镜像回退（jsDelivr 三节点 → gh-proxy）
+
+## [0.9.0-alpha.23] - 2026-12-21
+
+- 填入 QQ 群号，文档补充交流渠道
+
+## [0.9.0-alpha.22] - 2026-12-21
+
+- 检查更新 + 关于页面
+- 应用名去掉空格
+
+## [0.9.0-alpha.21] - 2026-12-21
+
+- 内置 7 个新干员模型
+- 窗口随动作调整
+- 人脸追踪延迟启动
+
+## [0.9.0-alpha.20] - 2026-12-20
+
+- **修复**：文件名含 `#` 时纹理加载失败
+
+---
+
+## 更早的版本
+
+`0.9.0-alpha.19` 及更早没有打 tag，也没有保留 Release。
+仓库的 [commit 历史](https://github.com/Leiwanting/AsterPets/commits/main)
+里能看到完整演变过程。

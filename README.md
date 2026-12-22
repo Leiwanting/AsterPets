@@ -465,6 +465,8 @@ GNU Affero General Public License for more details.
 
 | 文档 | 内容 |
 |---|---|
+| [FAQ.md](FAQ.md) | 常见问题：安装、模型导入、耗电、后台被杀… |
+| [CHANGELOG.md](CHANGELOG.md) | 版本更新日志 |
 | [CONTRIBUTING.md](CONTRIBUTING.md) | 如何提 issue、参与开发、构建与提 PR |
 | [THIRD-PARTY.md](THIRD-PARTY.md) | 第三方开源项目与模型资源的许可证 |
 | [SECURITY.md](SECURITY.md) | 漏洞报告方式、安全模型、已知设计取舍 |
