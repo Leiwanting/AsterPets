@@ -312,4 +312,5 @@
     <string name="ai_headers_hint">每行一个：名称: 值</string>
     <string name="ai_headers_note">可选。聚合网关用。例：X-Api-Key: xxx（不用 Bearer 前缀的密钥）、HTTP-Referer: https://你的站点（OpenRouter）。最后应用，可覆盖上面的默认头。</string>
     <string name="ai_key_optional">可留空 —— 本地网关（Ollama / LM Studio）和部分自建网关不需要 key</string>
+    <string name="ai_err_truncated">回复在输出正文前就被截断了。建议换一个非推理模型，或调大 max_tokens。</string>
 </resources>

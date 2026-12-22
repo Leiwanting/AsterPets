@@ -140,7 +140,17 @@ public final class AiClient {
             JSONObject body = new JSONObject();
             body.put("model", model);
             body.put("temperature", 0.9);       // 高一点，让每句都不一样
-            body.put("max_tokens", 60 * n + 40);
+            /*
+             * max_tokens 要给得宽裕。
+             *
+             * 实测：推理模型（reasoning_content）会把绝大部分预算花在思考上。
+             * 6 句话的请求设 400，reasoning 吃掉 378，content 只剩 30 字（3 句），
+             * 而且 finish_reason=length 被截断。
+             *
+             * 所以按「每句 60 字正文 + 每句 300 字思考」估算。
+             * 多给不会被计费（模型用多少算多少），给少了会被截断。
+             */
+            body.put("max_tokens", 60 * n + 300 * n + 100);
 
             JSONArray messages = new JSONArray();
             messages.put(new JSONObject()
@@ -205,10 +215,32 @@ public final class AiClient {
             if (choices == null || choices.length() == 0) {
                 return new Result(false, ctx.getString(R.string.ai_err_empty_reply));
             }
-            String content = choices.getJSONObject(0)
-                    .optJSONObject("message")
-                    .optString("content", "");
-            if (content.length() == 0) {
+            JSONObject msg = choices.getJSONObject(0).optJSONObject("message");
+            String content = msg == null ? "" : msg.optString("content", "");
+
+            /*
+             * 推理模型（DeepSeek-R1 / o1 / 部分 glm）会把正文放在
+             * reasoning_content 里，content 可能为空。
+             *
+             * 实测：max_tokens 不够时 content 直接是空串，正文全在
+             * reasoning_content 里。这里做兜底 —— 从 reasoning 里把
+             * 最终那几行捞出来（它通常在末尾，且带编号）。
+             */
+            if (content.trim().length() == 0 && msg != null) {
+                String reasoning = msg.optString("reasoning_content", "");
+                if (reasoning.trim().length() > 0) {
+                    content = salvageFromReasoning(reasoning);
+                    LogCat.log(ctx, "AI", "content empty, salvaged "
+                            + content.length() + " chars from reasoning_content");
+                }
+            }
+
+            if (content.trim().length() == 0) {
+                String fr = choices.getJSONObject(0).optString("finish_reason", "");
+                // 截断时给出更明确的提示，而不是笼统的「没有内容」
+                if ("length".equals(fr)) {
+                    return new Result(false, ctx.getString(R.string.ai_err_truncated));
+                }
                 return new Result(false, ctx.getString(R.string.ai_err_empty_reply));
             }
 
@@ -226,6 +258,47 @@ public final class AiClient {
         } finally {
             if (conn != null) try { conn.disconnect(); } catch (Throwable t) { }
         }
+    }
+
+    /**
+     * 从 reasoning_content 里捞出最终那几行。
+     *
+     * <p>推理模型的思考过程通常长这样：
+     * <pre>
+     *   The user wants me to be a desktop pet...
+     *   Let me write 6 lines:
+     *   1. 咦，你终于上线啦？
+     *   2. 今天也要给我发工资哦！
+     *   ...
+     *   These fit her character: ...
+     * </pre>
+     *
+     * <p>策略：只保留「带编号的行」，因为那几乎一定是最终答案；
+     * 纯散文段落（英文分析、字数核对）一律丢掉。
+     * 捞不到就返回空串，让上层按「没有内容」处理 —— 宁可失败，
+     * 也不要把模型的思考过程当台词显示出来。
+     */
+    private static String salvageFromReasoning(String reasoning) {
+        StringBuilder sb = new StringBuilder();
+        for (String ln : reasoning.split("\\r?\\n")) {
+            String t = ln.trim();
+            // 必须是 "数字." 或 "数字、" 开头
+            if (!t.matches("^\\d+\\s*[.、)）].*")) continue;
+            /*
+             * 丢掉模型「自检字数」时重复抄的那几行。
+             *
+             * 实测 reasoning 里会有：
+             *   1. 咦，你终于上线啦？
+             *   ...
+             *   1. 咦，你终于上线啦？ - 9 chars ✓
+             *
+             * 后者带 " chars"、"字"、"✓" 这类标记，是核对不是答案。
+             */
+            if (t.matches(".*(\\d+\\s*(chars?|characters?|字|字符)|[✓✔√]).*")) continue;
+            String body = cleanLine(t);
+            if (body != null) sb.append(body).append('\n');
+        }
+        return sb.toString().trim();
     }
 
     /** 去掉编号、引号、空白；过滤掉空行和太长的句子 */

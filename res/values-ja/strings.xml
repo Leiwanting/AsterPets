@@ -312,4 +312,5 @@
     <string name="ai_headers_hint">1 行に 1 つ: 名前: 値</string>
     <string name="ai_headers_note">任意。集約ゲートウェイ向け。例: X-Api-Key: xxx（Bearer 接頭辞なしのキー）、HTTP-Referer: https://your.site（OpenRouter）。最後に適用され、上記の既定ヘッダーを上書きできます。</string>
     <string name="ai_key_optional">空欄可 — ローカルゲートウェイ（Ollama / LM Studio）や一部の自前ゲートウェイはキー不要</string>
+    <string name="ai_err_truncated">本文が出力される前に応答が切り詰められました。推論モデル以外を使うか、max_tokens を増やしてください。</string>
 </resources>
