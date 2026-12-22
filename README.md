@@ -61,6 +61,8 @@
 - **Live2D**：`pixi.js` 6.5 + Cubism Core 5.1 + `pixi-live2d-display`（Cubism 4）
 
 ### 内置模型
+共 15 个：12 个 Spine + 3 个 Live2D。
+
 | 模型 | 类型 | 说明 |
 |---|---|---|
 | 维什戴尔 | Spine | 默认服装 |
@@ -68,6 +70,13 @@
 | 维什戴尔 | Spine | 成就之星/IX |
 | 维什戴尔 | Spine | 动态立绘 |
 | 维什戴尔 | Spine | 动态立绘 · 忒斯特收藏/XV |
+| 阿米娅 | Spine | 默认服装 |
+| 阿米娅 | Spine | 见习联结者 |
+| 陈 | Spine | 默认服装 |
+| 凯尔希 | Spine | 默认服装 |
+| 白面鸮 | Spine | 默认服装 |
+| 白面鸮 | Spine | 见习联结者 |
+| 白面鸮 | Spine | 幽静 |
 | Hiyori | Live2D | 官方示例模型 |
 | 初音未来 | Live2D | — |
 | Mao | Live2D | 猫娘，含 8 个表情 |
@@ -391,7 +400,6 @@ public static void requestAll(Context c, List<String> ids) {
 
 - **Mao 模型**的 `ParamMouthOpenY` 不存在，口型参数是 `ParamA`（已在代码中兼容）
 - **Miku 模型**的 `LipSync` / `EyeBlink` 分组为空，依赖人脸追踪驱动
-- `assets/models/` 下有 4 个未注册的模型（Amiya / Chen / Kalts / Ptilopsis，共 3.1MB），暂未接入模型列表
 - 躺/坐姿势时窗口不跟随，模型可能有偏移
 - 摄像头人脸追踪在快速切换模型时偶发 `Failed to fetch`（已加重试，未根治）
 
