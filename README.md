@@ -458,3 +458,16 @@ but WITHOUT ANY WARRANTY; without even the implied warranty of
 MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
 GNU Affero General Public License for more details.
 ```
+
+---
+
+## 相关文档
+
+| 文档 | 内容 |
+|---|---|
+| [CONTRIBUTING.md](CONTRIBUTING.md) | 如何提 issue、参与开发、构建与提 PR |
+| [THIRD-PARTY.md](THIRD-PARTY.md) | 第三方开源项目与模型资源的许可证 |
+| [SECURITY.md](SECURITY.md) | 漏洞报告方式、安全模型、已知设计取舍 |
+| [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) | 贡献者行为准则 |
+| [AUTHORS](AUTHORS) | 作者与贡献者 |
+| [LICENSE](LICENSE) | AGPL-3.0-only 许可证全文 |
