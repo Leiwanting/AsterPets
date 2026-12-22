@@ -315,6 +315,6 @@
     <string name="ai_back">Back</string>
     <string name="ai_headers">Custom headers</string>
     <string name="ai_headers_hint">One per line: Name: value</string>
-    <string name="ai_headers_note">Optional. For aggregator gateways, e.g. New-Api-User: 1 or X-Api-Key: xxx. Applied last, so they can override the defaults above.</string>
+    <string name="ai_headers_note">Optional. For aggregator gateways, e.g. X-Api-Key: xxx (key without the Bearer prefix), HTTP-Referer: https://your.site (OpenRouter). Applied last, so they can override the defaults above.</string>
     <string name="ai_key_optional">Optional — local gateways (Ollama / LM Studio) and some self-hosted ones need no key</string>
 </resources>

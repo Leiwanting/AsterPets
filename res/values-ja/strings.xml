@@ -310,6 +310,6 @@
     <string name="ai_back">戻る</string>
     <string name="ai_headers">カスタムヘッダー</string>
     <string name="ai_headers_hint">1 行に 1 つ: 名前: 値</string>
-    <string name="ai_headers_note">任意。集約ゲートウェイ向け。例: New-Api-User: 1 や X-Api-Key: xxx。最後に適用され、上記の既定ヘッダーを上書きできます。</string>
+    <string name="ai_headers_note">任意。集約ゲートウェイ向け。例: X-Api-Key: xxx（Bearer 接頭辞なしのキー）、HTTP-Referer: https://your.site（OpenRouter）。最後に適用され、上記の既定ヘッダーを上書きできます。</string>
     <string name="ai_key_optional">空欄可 — ローカルゲートウェイ（Ollama / LM Studio）や一部の自前ゲートウェイはキー不要</string>
 </resources>

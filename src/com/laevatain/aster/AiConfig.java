@@ -82,9 +82,12 @@ public final class AiConfig {
      * <p>为什么需要：AI 聚合网关（one-api / new-api / gpt-load / VoAPI 等）
      * 除了标准的 {@code Authorization: Bearer}，常常还要额外的头：
      * <ul>
-     *   <li>{@code New-Api-User: 1} —— new-api 的用户标识</li>
      *   <li>{@code X-Api-Key: xxx} —— 部分网关不用 Bearer 前缀</li>
-     *   <li>{@code X-Title / HTTP-Referer} —— OpenRouter 的站点标识</li>
+     *   <li>{@code HTTP-Referer / X-Title} —— OpenRouter 的站点标识</li>
+     *   <li>{@code New-Api-User: 1} —— new-api 的用户标识。注意值必须是<b>数字</b>
+     *       用户 ID（后端用 strconv.Atoi 解析，填用户名会报
+     *       "New-Api-User header format error"），且主要用于
+     *       {@code /api/*} 管理接口，中继接口通常只要 Bearer</li>
      * </ul>
      *
      * <p>存 SharedPreferences 而不是加密存储：请求头里真正敏感的是 API Key，
