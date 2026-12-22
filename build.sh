@@ -187,6 +187,7 @@ if [ "$ASTER_DEBUG" = "1" ]; then
     -e "s/android:name=\"\.PetService\"/android:name=\"com.laevatain.aster.PetService\"/" \
     -e "s/android:name=\"\.PreviewService\"/android:name=\"com.laevatain.aster.PreviewService\"/" \
     -e "s|android:label=\"@string/app_name\"|android:label=\"@string/app_name_debug\"|" \
+    -e "s|android:networkSecurityConfig=\"@xml/network_security_config\"|android:networkSecurityConfig=\"@xml/network_security_config_debug\"|" \
     $OUT/AndroidManifest.xml
 fi
 

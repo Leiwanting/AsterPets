@@ -7,10 +7,18 @@
 html,body{width:100%;height:100%;overflow:hidden;background:transparent}
 #c{display:block;width:100%;height:100%}
 #l2d{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none}
+/* 碎念气泡：绝对定位在窗口顶部居中，不拦截触摸（否则会挡住拖动桌宠） */
+#bub{position:absolute;left:50%;top:4%;transform:translateX(-50%);max-width:92%;
+  box-sizing:border-box;padding:6px 10px;border-radius:12px;background:rgba(255,255,255,.94);
+  color:#14171F;font-size:13px;line-height:1.35;text-align:center;word-break:break-word;
+  box-shadow:0 2px 8px rgba(0,0,0,.18);pointer-events:none;opacity:0;transition:opacity .25s;
+  z-index:10}
+#bub.on{opacity:1}
 </style></head>
 <body>
 <canvas id="c"></canvas>
 <div id="l2d"></div>
+<div id="bub"></div>
 <script>__SPINE_JS__</script>
 <script>__FACE_MAP_JS__</script>
 <script>__L2D_JS__</script>
@@ -28,6 +36,30 @@ var W = window.innerWidth || CFG.w, H = window.innerHeight || CFG.h;
 var dpr = 1;
 
 function nf(s){ if (window.AsterNative) { try { AsterNative.onState(s); } catch(e) {} } }
+
+/* ---------------------------------------------------------------- 碎念气泡 */
+var _bubTimer = null;
+/**
+ * 显示一句话，sec 秒后自动淡出。
+ * 原生侧通过 evaluateJavascript 调用：window._say("内容", 5)
+ */
+window._say = function(text, sec){
+  var b = document.getElementById("bub");
+  if (!b) return;
+  if (!text) { b.className = ""; return; }
+  b.textContent = String(text);
+  // 字号跟随窗口宽度，小窗口用小字，避免溢出
+  var w = window.innerWidth || 200;
+  b.style.fontSize = Math.max(10, Math.min(15, Math.round(w / 16))) + "px";
+  b.className = "on";
+  if (_bubTimer) clearTimeout(_bubTimer);
+  _bubTimer = setTimeout(function(){ b.className = ""; }, (sec || 5) * 1000);
+};
+window._sayOff = function(){
+  var b = document.getElementById("bub");
+  if (b) b.className = "";
+  if (_bubTimer) { clearTimeout(_bubTimer); _bubTimer = null; }
+};
 function setSt(s){ curSt = s; nf(s); }
 function fail(msg){
   if (window.AsterNative) { try { AsterNative.onError(String(msg)); } catch(e) {} }

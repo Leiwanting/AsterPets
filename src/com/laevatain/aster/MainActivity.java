@@ -969,6 +969,18 @@ public class MainActivity extends Activity {
             @Override public void onClick(View v) { confirmResetAll(); }
         }));
 
+        drawerContent.addView(drawerItem(getString(R.string.ai_title),
+                getString(R.string.ai_subtitle), new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                closeDrawer();
+                try {
+                    startActivity(new Intent(MainActivity.this, AiActivity.class));
+                } catch (Throwable t) {
+                    Toast.makeText(MainActivity.this, R.string.ai_title, Toast.LENGTH_SHORT).show();
+                }
+            }
+        }));
+
         drawerContent.addView(drawerItem(getString(R.string.item_log),
                 getString(R.string.item_log_sub), new View.OnClickListener() {
             @Override public void onClick(View v) { showLog(); }

@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  debug 版的网络安全配置。
+
+  与正式版的唯一区别：额外放行局域网明文 HTTP。
+
+  为什么需要：很多用户会在电脑上跑 Ollama / LM Studio（默认 http://192.168.x.x:11434），
+  这些本地推理服务通常只提供明文 HTTP。正式版不放行是刻意的 ——
+  那会让所有 HTTP 请求都变成可被中间人替换的攻击面。
+
+  只有 debug 版（ASTER_DEBUG=1）才链接这个文件，build.sh 里按变体切换。
+  调试包本来就是给「自己折腾」用的，明文风险由使用者自己承担。
+-->
+<network-security-config>
+
+    <!-- 默认：禁止一切明文流量 -->
+    <base-config cleartextTrafficPermitted="false">
+        <trust-anchors>
+            <certificates src="system" />
+        </trust-anchors>
+    </base-config>
+
+    <!-- 例外：本机调试 + 局域网（debug 版专属） -->
+    <domain-config cleartextTrafficPermitted="true">
+        <domain includeSubdomains="false">localhost</domain>
+        <domain includeSubdomains="false">127.0.0.1</domain>
+        <domain includeSubdomains="false">10.0.2.2</domain>
+        <!-- 局域网地址。network-security-config 不支持 CIDR，
+             只能逐个列常见的私有网段网关地址 -->
+        <domain includeSubdomains="false">192.168.0.1</domain>
+        <domain includeSubdomains="false">192.168.0.2</domain>
+        <domain includeSubdomains="false">192.168.0.10</domain>
+        <domain includeSubdomains="false">192.168.0.100</domain>
+        <domain includeSubdomains="false">192.168.1.1</domain>
+        <domain includeSubdomains="false">192.168.1.2</domain>
+        <domain includeSubdomains="false">192.168.1.10</domain>
+        <domain includeSubdomains="false">192.168.1.100</domain>
+        <domain includeSubdomains="false">192.168.2.1</domain>
+        <domain includeSubdomains="false">192.168.31.1</domain>
+        <domain includeSubdomains="false">192.168.31.100</domain>
+        <domain includeSubdomains="false">192.168.50.1</domain>
+        <domain includeSubdomains="false">192.168.50.100</domain>
+    </domain-config>
+
+</network-security-config>

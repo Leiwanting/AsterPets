@@ -127,6 +127,119 @@ public class PetService extends Service {
      */
     private BroadcastReceiver screenReceiver;
 
+    // ------------------------------------------------------------ AI 碎念
+
+    /** 下一次自动说话的时间戳（ms）；0 表示未定 */
+    private long nextSayAt = 0;
+    /** 正在显示气泡时不叠加新的话 */
+    private volatile boolean bubbleShown = false;
+
+    /**
+     * 碎念调度器。
+     *
+     * <p>只负责「到点触发」，真正的文本来自 {@link AiClient} 的本地缓存
+     * （批量预生成，取一句零延迟）。缓存空时用兜底台词。
+     *
+     * <p>轮询间隔 5 秒而不是精确到秒：碎念本来就不需要秒级精度，
+     * 1 分钟一次的唤醒已经够省电。
+     */
+    private final Runnable sayTick = new Runnable() {
+        @Override public void run() {
+            if (!running) return;
+            try { maybeSay(false); } catch (Throwable t) { }
+            ui.postDelayed(this, 5000L);
+        }
+    };
+
+    /** 轻点触发（无论当前是哪种模式，轻点都会说） */
+    private void onTapSay() {
+        try { maybeSay(true); } catch (Throwable t) { }
+    }
+
+    /**
+     * 尝试说一句话。
+     *
+     * @param byTap 是否由轻点触发
+     */
+    private void maybeSay(boolean byTap) {
+        if (!AiConfig.isEnabled(this)) return;
+        int mode = AiConfig.getMode(this);
+
+        if (byTap) {
+            // 轻点：任何模式下都立即说
+        } else {
+            // 自动：只有不定时 / 固定间隔模式才生效
+            if (mode == AiConfig.MODE_TAP) return;
+            if (nextSayAt == 0) { scheduleNextSay(); return; }   // 首次，先排期
+            if (System.currentTimeMillis() < nextSayAt) return;
+        }
+
+        // 正在显示气泡时不叠加（除非是轻点，用户明确想要回应）
+        if (bubbleShown && !byTap) { scheduleNextSay(); return; }
+
+        // 优先用 AI 生成的句子；缓存空时用兜底台词
+        String line = AiClient.take();
+        boolean fromAi = line != null;
+        if (line == null) line = AiLines.fallback(this);
+
+        if (line != null && line.length() > 0) {
+            showBubble(line);
+            LogCat.log(this, "AI", (byTap ? "tap" : "auto") + (fromAi ? "" : " fallback") + ": " + line);
+        }
+
+        scheduleNextSay();
+
+        // 缓存快空了就后台补一批
+        if (fromAi || AiConfig.isReady(this)) {
+            String name = currentCharacterName();
+            AiClient.refillAsync(this, name);
+        }
+    }
+
+    /** 按当前模式排下一次自动说话的时间 */
+    private void scheduleNextSay() {
+        if (!AiConfig.isEnabled(this)) { nextSayAt = 0; return; }
+        int mode = AiConfig.getMode(this);
+        int sec;
+        if (mode == AiConfig.MODE_FIXED) {
+            sec = AiConfig.getFixedSec(this);
+        } else if (mode == AiConfig.MODE_RANDOM) {
+            int lo = AiConfig.getMinSec(this), hi = AiConfig.getMaxSec(this);
+            if (hi < lo) { int t = lo; lo = hi; hi = t; }
+            // 随机区间：lo + [0, hi-lo]
+            sec = lo + (int) (Math.random() * (hi - lo + 1));
+        } else {
+            nextSayAt = 0;   // 仅轻点模式不排期
+            return;
+        }
+        nextSayAt = System.currentTimeMillis() + sec * 1000L;
+    }
+
+    /** 让页面显示气泡 */
+    private void showBubble(final String text) {
+        final int showSec = AiConfig.getShowSec(this);
+        bubbleShown = true;
+        ui.post(new Runnable() { @Override public void run() {
+            try {
+                // JSONObject.quote 会把引号/换行转义，避免拼出的 JS 语法错误
+                js("window._say&&window._say(" + JSONObject.quote(text) + "," + showSec + ")");
+            } catch (Throwable e) { }
+            ui.postDelayed(new Runnable() { @Override public void run() {
+                bubbleShown = false;
+            }}, showSec * 1000L + 400L);
+        }});
+    }
+
+    /** 当前桌宠的角色名（给 AI 当语气参考） */
+    private String currentCharacterName() {
+        try {
+            Model m = ModelStore.find(this, Prefs.getModel(this));
+            return m == null ? "" : m.displayName(this);
+        } catch (Throwable t) {
+            return "";
+        }
+    }
+
     /** 定时隐藏的分钟级检查 */
     private final Runnable sleepCheck = new Runnable() {
         @Override public void run() {
@@ -218,6 +331,17 @@ public class PetService extends Service {
         ui.post(sleepCheck);
     }
 
+    /** 启动碎念调度（由 startPet 调用） */
+    private void startSayTick() {
+        ui.removeCallbacks(sayTick);
+        nextSayAt = 0;
+        bubbleShown = false;
+        if (!AiConfig.isEnabled(this)) return;
+        // 先在后台预热一批缓存，避免第一次说话时等 API
+        AiClient.refillAsync(this, currentCharacterName());
+        ui.postDelayed(sayTick, 5000L);
+    }
+
     @Override public int onStartCommand(Intent intent, int flags, int startId) {
         String action = intent == null ? null : intent.getAction();
         if (ACTION_STOP.equals(action)) {
@@ -265,6 +389,7 @@ public class PetService extends Service {
             running = true; sRunning = true;
             loadPage();
             startSleepCheck();
+            startSayTick();
         } catch (Throwable t) {
             Log.e(TAG, "startPet failed", t);
             running = false;
@@ -658,6 +783,7 @@ public class PetService extends Service {
                 if (ev.getActionMasked() == MotionEvent.ACTION_UP) {
                     if (!wasDrag && System.currentTimeMillis() - downTime < 600) {
                         js("window._onTap&&window._onTap()");
+                        onTapSay();          // 轻点说一句话
                     } else {
                         Prefs.setPos(this, posX, posY);
                     }
@@ -797,6 +923,9 @@ public class PetService extends Service {
         state = STATE_IDLE;      // 复位，避免重启后残留行走状态
         loadGen++;
         ui.removeCallbacks(walkTick);
+        ui.removeCallbacks(sayTick);
+        nextSayAt = 0;
+        bubbleShown = false;
         removeWindow();
         try { stopForeground(true); } catch (Throwable t) { }
         stopSelf();
