@@ -81,6 +81,11 @@
     <string name="toggle_sit">Allow sitting</string>
     <string name="toggle_sleep">Allow sleeping</string>
     <string name="toggle_special">Allow special actions</string>
+    <string name="item_snap">Save snapshot (transparent PNG)</string>
+    <string name="item_snap_sub">Saved to Pictures/AsterPets</string>
+    <string name="toast_snap_saved">Saved: %1$s</string>
+    <string name="toast_snap_failed">Snapshot failed</string>
+    <string name="toast_snap_need_pet">Start the pet first</string>
 
     <string name="item_reset_pos">Move pet back to center</string>
     <string name="item_reset_pos_sub">Takes effect after restart</string>

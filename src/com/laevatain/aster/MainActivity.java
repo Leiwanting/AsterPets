@@ -1059,6 +1059,18 @@ public class MainActivity extends Activity {
 
         // ---------------------------------------------------------- 其他
         drawerContent.addView(drawerDivider());
+        drawerContent.addView(drawerItem(getString(R.string.item_snap),
+                getString(R.string.item_snap_sub), new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                if (!PetService.isRunning()) {
+                    Toast.makeText(MainActivity.this, R.string.toast_snap_need_pet, Toast.LENGTH_SHORT).show();
+                    return;
+                }
+                sendService(PetService.ACTION_SNAP);
+                closeDrawer();
+            }
+        }));
+
         drawerContent.addView(drawerItem(getString(R.string.item_reset_pos),
                 getString(R.string.item_reset_pos_sub), new View.OnClickListener() {
             @Override public void onClick(View v) {

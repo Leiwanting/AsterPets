@@ -1187,6 +1187,12 @@ function capture(){
   } catch (e) { return ""; }
 }
 window.__capture = capture;
+window.__snap = function(){
+  try {
+    var d = capture();
+    if (window.AsterNative && AsterNative.onSnap) AsterNative.onSnap(d || "");
+  } catch (e) { }
+};
 var _started = false;
 function ready(){
   if (CFG.capture) {

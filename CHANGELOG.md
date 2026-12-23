@@ -8,6 +8,20 @@
 
 ---
 
+## [1.1.1] - 2026-12-23
+
+### 新增
+
+- **透明背景截图**（抽屉 → 保存截图）：从渲染 canvas 直接导出 PNG（Live2D 用 PIXI extract，
+  Spine 直接 canvas.toDataURL），背景透明；保存到相册 `Pictures/AsterPets/`（API 29+），
+  旧系统存到应用图片目录；需要桌宠正在运行
+
+### 版本号
+
+`versionCode` 10100 → 10101。
+
+---
+
 ## [1.1.0] - 2026-12-23
 
 新功能：TTS 朗读、时间段场景模式、摸头互动 + 甩出物理、Ark-Models 模型库浏览器、Android 13/14 适配。

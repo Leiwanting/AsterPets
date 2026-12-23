@@ -76,6 +76,11 @@
     <string name="toggle_sit">座る</string>
     <string name="toggle_sleep">眠る</string>
     <string name="toggle_special">特殊アクション</string>
+    <string name="item_snap">スクリーンショットを保存（透過 PNG）</string>
+    <string name="item_snap_sub">Pictures/AsterPets に保存</string>
+    <string name="toast_snap_saved">保存しました：%1$s</string>
+    <string name="toast_snap_failed">スクリーンショットに失敗</string>
+    <string name="toast_snap_need_pet">先にペットを起動してください</string>
 
     <string name="item_reset_pos">ペットを中央に戻す</string>
     <string name="item_reset_pos_sub">再起動後に反映されます</string>

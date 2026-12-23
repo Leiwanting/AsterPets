@@ -76,6 +76,11 @@
     <string name="toggle_sit">允許坐下</string>
     <string name="toggle_sleep">允許睡覺</string>
     <string name="toggle_special">允許特殊動作</string>
+    <string name="item_snap">儲存截圖（透明 PNG）</string>
+    <string name="item_snap_sub">存到 相簿/Pictures/AsterPets</string>
+    <string name="toast_snap_saved">已儲存：%1$s</string>
+    <string name="toast_snap_failed">截圖失敗</string>
+    <string name="toast_snap_need_pet">先啟動桌寵再截圖</string>
 
     <string name="item_reset_pos">把桌寵放回中央</string>
     <string name="item_reset_pos_sub">重新啟動後生效</string>

@@ -51,6 +51,7 @@ public class PetService extends Service {
     public static final String ACTION_START = "com.laevatain.aster.action.START";
     public static final String ACTION_STOP = "com.laevatain.aster.action.STOP";
     public static final String ACTION_RELOAD = "com.laevatain.aster.action.RELOAD";
+    public static final String ACTION_SNAP = "com.laevatain.aster.action.SNAP";
     private static final String TAG = "AsterPet";
     private static final String CHANNEL_ID = "aster_pet";
     private static final int NOTIF_ID = 1001;
@@ -392,6 +393,10 @@ public class PetService extends Service {
 
     @Override public int onStartCommand(Intent intent, int flags, int startId) {
         String action = intent == null ? null : intent.getAction();
+        if (ACTION_SNAP.equals(action)) {
+            if (running && webView != null) js("window.__snap&&window.__snap()");
+            return START_STICKY;
+        }
         if (ACTION_STOP.equals(action)) {
             stopEverything();
             return START_NOT_STICKY;
@@ -967,6 +972,44 @@ public class PetService extends Service {
     // ------------------------------------------------------------- js bridge
 
     private class JsBridge {
+        /** 页面截图回调：dataUrl 是 "data:image/png;base64,..." 透明背景 PNG */
+        @JavascriptInterface public void onSnap(final String dataUrl) {
+            ui.post(new Runnable() { @Override public void run() {
+                try {
+                    if (dataUrl == null || dataUrl.length() < 200) return;
+                    int comma = dataUrl.indexOf(',');
+                    if (comma < 0) return;
+                    byte[] bytes = android.util.Base64.decode(
+                            dataUrl.substring(comma + 1), android.util.Base64.DEFAULT);
+                    String name = "AsterPets_" + new java.text.SimpleDateFormat(
+                            "yyyyMMdd_HHmmss", java.util.Locale.US).format(new java.util.Date()) + ".png";
+                    if (Build.VERSION.SDK_INT >= 29) {
+                        android.content.ContentValues cv = new android.content.ContentValues();
+                        cv.put(android.provider.MediaStore.Images.Media.DISPLAY_NAME, name);
+                        cv.put(android.provider.MediaStore.Images.Media.MIME_TYPE, "image/png");
+                        cv.put(android.provider.MediaStore.Images.Media.RELATIVE_PATH, "Pictures/AsterPets");
+                        android.net.Uri uri = getContentResolver().insert(
+                                android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI, cv);
+                        if (uri != null) {
+                            java.io.OutputStream os = getContentResolver().openOutputStream(uri);
+                            os.write(bytes); os.close();
+                            ToastUtil.show(PetService.this, getString(R.string.toast_snap_saved, "Pictures/AsterPets/" + name));
+                        }
+                    } else {
+                        java.io.File dir = new java.io.File(getExternalFilesDir(
+                                android.os.Environment.DIRECTORY_PICTURES), "AsterPets");
+                        dir.mkdirs();
+                        java.io.File out = new java.io.File(dir, name);
+                        java.io.FileOutputStream fo = new java.io.FileOutputStream(out);
+                        fo.write(bytes); fo.close();
+                        ToastUtil.show(PetService.this, getString(R.string.toast_snap_saved, out.getAbsolutePath()));
+                    }
+                } catch (Throwable t) {
+                    ToastUtil.show(PetService.this, getString(R.string.toast_snap_failed));
+                }
+            }});
+        }
+
         @JavascriptInterface public void onReady() {
             ui.post(new Runnable() { @Override public void run() {
                 pageReady = true;
