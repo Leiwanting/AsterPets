@@ -83,6 +83,18 @@ public class PetService extends Service {
     private boolean moved = false;
     private long downTime;
 
+    // ---- 摸头互动 / 拖拽甩出物理 ----
+    /** 拖拽时的瞬时速度（px/s），用于松手后甩出 */
+    private float touchVx = 0, touchVy = 0;
+    private long lastMoveT = 0;
+    private float lastRawX = 0, lastRawY = 0;
+    /** 正在惯性飞行中 */
+    private boolean flinging = false;
+    private float flingVx = 0, flingVy = 0;
+    private long flingLast = 0;
+    private static final float FLING_GRAVITY = 2600f;   // dp/s²
+    private static final float FLING_MIN_SPEED = 550f;  // dp/s，低于此速度不甩出
+
     private static final float WALK_SPEED_DP = 30f; // dp / 秒
     private static final long WALK_MAX_MS = 12000; // 单次行走最长时间
     private long walkStartAt = 0;
@@ -219,6 +231,10 @@ public class PetService extends Service {
     private void showBubble(final String text) {
         final int showSec = AiConfig.getShowSec(this);
         bubbleShown = true;
+        // 开了朗读就念出来（在 UI 线程发 TTS 请求没副作用）
+        if (Prefs.getAiTts(this)) {
+            try { Tts.speak(this, text); } catch (Throwable t) { }
+        }
         ui.post(new Runnable() { @Override public void run() {
             try {
                 // JSONObject.quote 会把引号/换行转义，避免拼出的 JS 语法错误
@@ -245,6 +261,7 @@ public class PetService extends Service {
         @Override public void run() {
             if (!running) return;
             applySleepTimer();
+            applySceneMode();
             ui.postDelayed(this, 60000L);     // 每分钟查一次，够用且几乎不耗电
         }
     };
@@ -278,6 +295,32 @@ public class PetService extends Service {
                 }
             }
         } catch (Throwable t) { }
+    }
+
+    /**
+     * 按「时间段场景模式」自动切换模型。
+     *
+     * <p>夜间区间支持跨零点（如 19:00 → 07:00）：start &gt; end 时判断条件变成
+     * {@code now >= start || now < end}。区间内用「夜间模型」，区间外（白天）用「白天模型」。
+     * 任意一边没设置（空串）或对应模型已被删掉时，保持当前模型不动。
+     */
+    private void applySceneMode() {
+        if (!Prefs.getSceneOn(this)) return;
+        int start = Prefs.getSceneNightStart(this), end = Prefs.getSceneNightEnd(this);
+        if (start == end) return;
+        java.util.Calendar cal = java.util.Calendar.getInstance();
+        int now = cal.get(java.util.Calendar.HOUR_OF_DAY) * 60
+                + cal.get(java.util.Calendar.MINUTE);
+        boolean night = start < end
+                ? (now >= start && now < end)
+                : (now >= start || now < end);
+        String target = night ? Prefs.getSceneNightModel(this) : Prefs.getSceneDayModel(this);
+        if (target == null || target.length() == 0) return;
+        if (!ModelStore.exists(this, target)) return;
+        if (target.equals(Prefs.getModel(this))) return;
+        Prefs.setModel(this, target);
+        LogCat.log(this, "PET", "scene mode: " + (night ? "night" : "day") + " -> " + target);
+        loadPage();
     }
 
     private void registerScreenReceiver() {
@@ -314,7 +357,12 @@ public class PetService extends Service {
             IntentFilter f = new IntentFilter();
             f.addAction(Intent.ACTION_SCREEN_ON);
             f.addAction(Intent.ACTION_SCREEN_OFF);
-            registerReceiver(screenReceiver, f);
+            // Android 14+ 要求动态注册的广播指明导出状态；这两个是系统广播，用 NOT_EXPORTED
+            if (Build.VERSION.SDK_INT >= 33) {
+                registerReceiver(screenReceiver, f, Context.RECEIVER_NOT_EXPORTED);
+            } else {
+                registerReceiver(screenReceiver, f);
+            }
         } catch (Throwable t) { LogCat.log(this, "PET", "screen receiver err " + t); }
     }
 
@@ -373,6 +421,7 @@ public class PetService extends Service {
     @Override public void onDestroy() {
         try { if (screenReceiver != null) unregisterReceiver(screenReceiver); } catch (Throwable t) { }
         screenReceiver = null;
+        try { Tts.release(); } catch (Throwable t) { }
         ui.removeCallbacks(sleepCheck);
         stopEverything();
         super.onDestroy();
@@ -772,9 +821,13 @@ public class PetService extends Service {
     private boolean handleTouch(MotionEvent ev) {
         switch (ev.getActionMasked()) {
             case MotionEvent.ACTION_DOWN:
+                // 摸到正在飞的桌宠：立刻停住，不再飞
+                if (flinging) { flinging = false; ui.removeCallbacks(flingTick); }
                 touchX = ev.getRawX(); touchY = ev.getRawY();
                 winX = posX; winY = posY;
                 moved = false; dragging = false; downTime = System.currentTimeMillis();
+                touchVx = 0; touchVy = 0;
+                lastMoveT = ev.getEventTime(); lastRawX = touchX; lastRawY = touchY;
                 // 触摸即停止行走并回到待机
                 state = STATE_IDLE;
                 js("window._stopWalk&&window._stopWalk()");
@@ -785,6 +838,16 @@ public class PetService extends Service {
                 if (moved) {
                     dragging = true;
                     moveTo(Math.round(winX + dx), Math.round(winY + dy));
+                    // 速度估算（指数平滑，避免最后一帧抖动影响甩出）
+                    long t = ev.getEventTime();
+                    float dt = (t - lastMoveT) / 1000f;
+                    if (dt > 0.001f && dt < 0.3f) {
+                        float nvx = (ev.getRawX() - lastRawX) / dt;
+                        float nvy = (ev.getRawY() - lastRawY) / dt;
+                        touchVx = touchVx * 0.4f + nvx * 0.6f;
+                        touchVy = touchVy * 0.4f + nvy * 0.6f;
+                    }
+                    lastMoveT = t; lastRawX = ev.getRawX(); lastRawY = ev.getRawY();
                 }
                 return true;
             case MotionEvent.ACTION_UP:
@@ -793,16 +856,82 @@ public class PetService extends Service {
                 dragging = false;
                 if (ev.getActionMasked() == MotionEvent.ACTION_UP) {
                     if (!wasDrag && System.currentTimeMillis() - downTime < 600) {
-                        js("window._onTap&&window._onTap()");
+                        // 点的是头还是身体？头顶 42% 算头
+                        float localY = ev.getRawY() - posY;
+                        boolean head = localY < winH * 0.42f;
+                        js("window._onTap&&window._onTap(" + (head ? "'head'" : "'body'") + ")");
                         onTapSay();          // 轻点说一句话
-                    } else {
-                        Prefs.setPos(this, posX, posY);
+                    } else if (wasDrag) {
+                        float dens = getResources().getDisplayMetrics().density;
+                        float speed = (float) Math.hypot(touchVx, touchVy) / dens;
+                        if (speed > FLING_MIN_SPEED) {
+                            startFling(touchVx, touchVy);
+                        } else {
+                            Prefs.setPos(this, posX, posY);
+                        }
                     }
                 }
                 return true;
         }
         return false;
     }
+
+    // ------------------------------------------------------------ 甩出物理
+
+    /** 松手后按当前速度甩出去，受重力下落、撞墙/落地反弹，停稳后保存位置 */
+    private void startFling(float vx, float vy) {
+        flinging = true;
+        flingVx = vx;
+        flingVy = vy;
+        flingLast = 0;
+        ui.removeCallbacks(flingTick);
+        ui.postDelayed(flingTick, 16);
+    }
+
+    private final Runnable flingTick = new Runnable() {
+        @Override public void run() {
+            if (!running || !flinging) return;
+            long now = System.currentTimeMillis();
+            if (flingLast == 0) { flingLast = now; ui.postDelayed(this, 16); return; }
+            float dt = Math.min((now - flingLast) / 1000f, 0.05f);
+            flingLast = now;
+
+            float dens = getResources().getDisplayMetrics().density;
+            int maxX = Math.max(0, screenW() - winW);
+            int maxY = Math.max(0, screenH() - winH);
+
+            flingVy += FLING_GRAVITY * dens * dt;    // 重力
+            float nx = posX + flingVx * dt;
+            float ny = posY + flingVy * dt;
+
+            if (nx < 0) { nx = 0; flingVx = -flingVx * 0.55f; }
+            else if (nx > maxX) { nx = maxX; flingVx = -flingVx * 0.55f; }
+
+            boolean onFloor = false;
+            if (ny > maxY) {
+                ny = maxY;
+                onFloor = true;
+                if (Math.abs(flingVy) > 130 * dens) flingVy = -flingVy * 0.45f;
+                else flingVy = 0;
+                flingVx *= 0.82f;                // 地面摩擦
+            } else if (ny < 0) {
+                ny = 0;
+                flingVy = -flingVy * 0.45f;
+            }
+
+            moveTo(Math.round(nx), Math.round(ny));
+
+            boolean rest = onFloor
+                    && Math.abs(flingVx) < 30 * dens
+                    && Math.abs(flingVy) < 30 * dens;
+            if (rest) {
+                flinging = false;
+                Prefs.setPos(PetService.this, posX, posY);
+                return;
+            }
+            ui.postDelayed(this, 16);
+        }
+    };
 
     // ---------------------------------------------------------------- walking
 

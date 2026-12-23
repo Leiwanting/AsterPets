@@ -92,6 +92,13 @@
     <string name="hint_sleep_timer">在选定的时间段内隐藏桌宠，避免夜间打扰。</string>
     <string name="item_sleep_start">隐藏开始</string>
     <string name="item_sleep_end">恢复时间</string>
+    <string name="toggle_scene">场景模式（按时间换模型）</string>
+    <string name="hint_scene">白天 / 夜间各用一个模型，到点自动切换。</string>
+    <string name="item_scene_day">白天模型</string>
+    <string name="item_scene_night">夜间模型</string>
+    <string name="item_scene_night_start">夜间开始</string>
+    <string name="item_scene_night_end">夜间结束</string>
+    <string name="scene_none">不切换</string>
     <string name="toast_sleep_range_invalid">开始与结束时间不能相同</string>
 
     <string name="section_language">语言</string>
@@ -212,6 +219,11 @@
     <!-- ============================================================ 导入面板 -->
     <string name="import_hint">粘贴模型直链或压缩包地址（zip / 7z / rar / tar / tar.gz / tar.xz），多个地址每行一个</string>
     <string name="import_local_file">本地文件</string>
+    <string name="import_ark_browse">浏览 Ark-Models 模型库</string>
+    <string name="ark_title">Ark-Models 模型库</string>
+    <string name="ark_search_hint">搜索干员 / 皮肤…</string>
+    <string name="ark_loading">正在加载模型库索引…</string>
+    <string name="ark_load_failed">索引加载失败，请检查网络</string>
     <string name="import_start">开始下载</string>
     <string name="import_download_progress">下载中 %1$d KB / %2$d KB</string>
     <string name="import_download_progress_n">下载中 %1$d KB</string>
@@ -280,6 +292,8 @@
     <string name="ai_max_sec">最长间隔（秒）</string>
     <string name="ai_fixed_sec">间隔（秒）</string>
     <string name="ai_show_sec">每句停留（秒）</string>
+    <string name="ai_tts_enable">朗读碎念（系统 TTS）</string>
+    <string name="ai_tts_rate">语速（50–200）</string>
     <string name="ai_section_persona">人设</string>
     <string name="ai_persona_hint">导入 .md / .txt / .yml / .yaml / .json / .toml 文件，或直接输入</string>
     <string name="ai_persona_import">导入文件</string>

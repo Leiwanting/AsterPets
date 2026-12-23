@@ -92,6 +92,13 @@
     <string name="hint_sleep_timer">指定した時間帯はペットを隠して、夜間の邪魔にならないようにします。</string>
     <string name="item_sleep_start">隠し始める時刻</string>
     <string name="item_sleep_end">再表示する時刻</string>
+    <string name="toggle_scene">シーンモード（時間でモデル切替）</string>
+    <string name="hint_scene">昼と夜で別々のモデルを使い、時間になると自動で切り替えます。</string>
+    <string name="item_scene_day">昼のモデル</string>
+    <string name="item_scene_night">夜のモデル</string>
+    <string name="item_scene_night_start">夜の開始</string>
+    <string name="item_scene_night_end">夜の終了</string>
+    <string name="scene_none">切り替えなし</string>
     <string name="toast_sleep_range_invalid">開始と終了の時刻を別にしてください</string>
 
     <string name="section_language">言語</string>
@@ -212,6 +219,11 @@
     <!-- ============================================================ インポート画面 -->
     <string name="import_hint">モデルの直リンクまたはアーカイブの URL（zip / 7z / rar / tar / tar.gz / tar.xz）を貼り付けてください。1 行に 1 つ。</string>
     <string name="import_local_file">ローカルファイル</string>
+    <string name="import_ark_browse">Ark-Models ライブラリを開く</string>
+    <string name="ark_title">Ark-Models ライブラリ</string>
+    <string name="ark_search_hint">オペレーター / スキンを検索…</string>
+    <string name="ark_loading">モデル索引を読み込み中…</string>
+    <string name="ark_load_failed">索引の読み込みに失敗しました（通信を確認してください）</string>
     <string name="import_start">ダウンロード開始</string>
     <string name="import_download_progress">ダウンロード中 %1$d KB / %2$d KB</string>
     <string name="import_download_progress_n">ダウンロード中 %1$d KB</string>
@@ -280,6 +292,8 @@
     <string name="ai_max_sec">最長間隔（秒）</string>
     <string name="ai_fixed_sec">間隔（秒）</string>
     <string name="ai_show_sec">表示時間（秒）</string>
+    <string name="ai_tts_enable">読み上げ（システム TTS）</string>
+    <string name="ai_tts_rate">読み上げ速度（50–200）</string>
     <string name="ai_section_persona">キャラクター設定</string>
     <string name="ai_persona_hint">.md / .txt / .yml / .yaml / .json / .toml ファイルを取り込むか、直接入力</string>
     <string name="ai_persona_import">ファイルを取り込む</string>

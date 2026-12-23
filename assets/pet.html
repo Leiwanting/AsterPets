@@ -564,8 +564,12 @@ function bootSpine(){
       dir = d < 0 ? -1 : 1; _wacc = 0; _tapP = false;
       setSt(dir < 0 ? "ML" : "MR"); play(bind.ML, true);
     };
-    window._onTap = function(){
+    window._onTap = function(where){
       if (curSt === "ML" || curSt === "MR") { _wacc = 0; }
+      // 摸头 / 摸身体：有 Special 时，摸身体播 Special；摸头（或不支持）播 Interact
+      if (where === "body" && bind.P && !dis.P) {
+        _tapP = true; setSt("P"); play(bind.P, false); return;
+      }
       if (bind.A) { _tapP = false; setSt("A"); play(bind.A, false); }
       else if (bind.P) { _tapP = true; setSt("P"); play(bind.P, false); }
     };
@@ -1069,11 +1073,20 @@ function bootLive2D(){
        * 之前固定 setTimeout 1800ms，动作短了会卡住、长了会被打断。
        */
       var tapBusy = false;
-      window._onTap = function(){
+      // 摸头 / 摸身体分组：优先匹配对应部位的动作组，其次退到全部点击组
+      var headGroups = [], bodyGroups = [];
+      tapGroups.forEach(function (g) {
+        if (/head/i.test(g)) headGroups.push(g);
+        else if (/body/i.test(g) || /^Tap$/i.test(g)) bodyGroups.push(g);
+      });
+      window._onTap = function(where){
         if (tapBusy) return;
         tapBusy = true;
         setSt("A");
-        var g = tapGroups[Math.floor(Math.random() * tapGroups.length)];
+        var pool = (where === "head" && headGroups.length) ? headGroups
+                 : (where === "body" && bodyGroups.length) ? bodyGroups
+                 : tapGroups;
+        var g = pool[Math.floor(Math.random() * pool.length)];
         var n = (defs[g] || []).length;
         var idx = n > 1 ? Math.floor(Math.random() * n) : 0;
         var p = playGroup(g, idx);

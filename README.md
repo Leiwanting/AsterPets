@@ -9,7 +9,7 @@
 </p>
 
 <p align="center">
-  <sub>内置模型 · 已导入分组 · 显示与触摸设置（v1.0.2 实机截图）</sub>
+  <sub>内置模型 · 已导入分组 · 显示与触摸设置（v1.1.0 实机截图）</sub>
 </p>
 
 <p align="center">
@@ -95,7 +95,7 @@
 >   再分发必须附带许可证与版权声明，所以 `licenses/` 里有原文、APK 里也打了副本。
 >
 > 历史：v1.0.1 曾把 15 个内置模型全部移除（当时误读了上游条款）；
-> v1.0.2 按上面的真实条款把 12 个明日方舟模型加回，Live2D 三个不加。
+> v1.1.0 按上面的真实条款把 12 个明日方舟模型加回，Live2D 三个不加。
 
 ### 桌宠行为
 - 随机状态机：待机 / 走动 / 坐下 / 睡觉 / 特殊动作
@@ -181,7 +181,7 @@
 |---|---|---|
 | 包名 | `com.laevatain.aster` | `com.laevatain.aster.debug` |
 | 应用名 | Aster桌宠 | Aster桌宠 Debug |
-| 版本名 | `1.0.2` | `1.0.2-debug` |
+| 版本名 | `1.1.0` | `1.1.0-debug` |
 | `android:debuggable` | false | **true** |
 | 签名 | 同一个密钥 | 同一个密钥 |
 | WebView 远程调试 | 关 | **开**（`chrome://inspect`） |
@@ -219,7 +219,7 @@ chrome://inspect
 
 ```bash
 ASTER_DEBUG=1 bash build.sh
-# 产物：build/Aster-v1.0.2-debug.apk
+# 产物：build/Aster-v1.1.0-debug.apk
 ```
 
 ---
@@ -269,11 +269,11 @@ export ASTER_KS_ALIAS=youralias
 ### 4. 构建
 
 ```bash
-echo "1.0.2" > VERSION
+echo "1.1.0" > VERSION
 bash build.sh
 ```
 
-产物：`build/Aster-v1.0.2.apk`（v1 + v2 + v3 签名）
+产物：`build/Aster-v1.1.0.apk`（v1 + v2 + v3 签名）
 
 ### 版本号规则
 

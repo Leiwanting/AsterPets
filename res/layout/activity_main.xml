@@ -229,6 +229,18 @@
             android:progress="0"
             android:visibility="gone" />
 
+        <TextView
+            android:id="@+id/btnArkBrowse"
+            android:layout_width="match_parent"
+            android:layout_height="42dp"
+            android:layout_marginTop="10dp"
+            android:text="@string/import_ark_browse"
+            android:textColor="@color/accent"
+            android:textSize="14sp"
+            android:textStyle="bold"
+            android:gravity="center"
+            android:background="@drawable/bg_btn_ghost" />
+
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"

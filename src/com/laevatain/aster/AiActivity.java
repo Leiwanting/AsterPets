@@ -307,6 +307,30 @@ public class AiActivity extends Activity {
                 AiConfig.getShowSec(this), 2, 30, new OnNumber() {
             @Override public void onValue(int v) { AiConfig.setShowSec(AiActivity.this, v); }
         }));
+
+        // 语音朗读（系统 TTS）
+        CheckBox tts = new CheckBox(this);
+        tts.setText(R.string.ai_tts_enable);
+        tts.setTextColor(Theme.ink(this));
+        tts.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
+        tts.setChecked(Prefs.getAiTts(this));
+        tts.setOnCheckedChangeListener(new CompoundButton.OnCheckedChangeListener() {
+            @Override public void onCheckedChanged(CompoundButton b, boolean v) {
+                Prefs.setAiTts(AiActivity.this, v);
+                if (v) {
+                    // 试听一句，立刻知道有没有声音
+                    try { Tts.speak(AiActivity.this, getString(R.string.ai_tts_enable)); } catch (Throwable t) { }
+                } else {
+                    try { Tts.stop(); } catch (Throwable t) { }
+                }
+            }
+        });
+        content.addView(tts);
+
+        content.addView(numberRow(getString(R.string.ai_tts_rate),
+                Math.round(Prefs.getAiTtsRate(this) * 100f), 50, 200, new OnNumber() {
+            @Override public void onValue(int v) { Prefs.setAiTtsRate(AiActivity.this, v / 100f); }
+        }));
     }
 
     private interface OnNumber { void onValue(int v); }

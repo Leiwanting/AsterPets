@@ -175,6 +175,54 @@ public final class Prefs {
     public static int getSleepEnd(Context c) { return clampInt(sp(c).getInt("sleep_end", 7 * 60), 0, 1439); }
     public static void setSleepEnd(Context c, int v) { sp(c).edit().putInt("sleep_end", clampInt(v, 0, 1439)).apply(); }
 
+    // ------------------------------------------------------------ 新增：时间段场景模式
+
+    /** 场景模式开关：按时间段自动切换模型 */
+    public static boolean getSceneOn(Context c) { return sp(c).getBoolean("scene_on", false); }
+    public static void setSceneOn(Context c, boolean v) { sp(c).edit().putBoolean("scene_on", v).apply(); }
+
+    /** 白天使用的模型 id；空串表示不切换 */
+    public static String getSceneDayModel(Context c) { return sp(c).getString("scene_day_model", ""); }
+    public static void setSceneDayModel(Context c, String v) {
+        sp(c).edit().putString("scene_day_model", v == null ? "" : v).apply();
+    }
+
+    /** 夜间使用的模型 id；空串表示不切换 */
+    public static String getSceneNightModel(Context c) { return sp(c).getString("scene_night_model", ""); }
+    public static void setSceneNightModel(Context c, String v) {
+        sp(c).edit().putString("scene_night_model", v == null ? "" : v).apply();
+    }
+
+    /** 夜间开始，分钟数（0~1439），默认 19:00 */
+    public static int getSceneNightStart(Context c) {
+        return clampInt(sp(c).getInt("scene_night_start", 19 * 60), 0, 1439);
+    }
+    public static void setSceneNightStart(Context c, int v) {
+        sp(c).edit().putInt("scene_night_start", clampInt(v, 0, 1439)).apply();
+    }
+
+    /** 夜间结束，分钟数（0~1439），默认 07:00 */
+    public static int getSceneNightEnd(Context c) {
+        return clampInt(sp(c).getInt("scene_night_end", 7 * 60), 0, 1439);
+    }
+    public static void setSceneNightEnd(Context c, int v) {
+        sp(c).edit().putInt("scene_night_end", clampInt(v, 0, 1439)).apply();
+    }
+
+    // ------------------------------------------------------------ 新增：TTS 朗读
+
+    /** 是否朗读 AI 碎念（默认关） */
+    public static boolean getAiTts(Context c) { return sp(c).getBoolean("ai_tts", false); }
+    public static void setAiTts(Context c, boolean v) { sp(c).edit().putBoolean("ai_tts", v).apply(); }
+
+    /** 朗读语速倍率（0.5 ~ 2.0，默认 1.0） */
+    public static float getAiTtsRate(Context c) {
+        return clamp(sp(c).getFloat("ai_tts_rate", 1.0f), 0.5f, 2.0f);
+    }
+    public static void setAiTtsRate(Context c, float v) {
+        sp(c).edit().putFloat("ai_tts_rate", clamp(v, 0.5f, 2.0f)).apply();
+    }
+
     // ------------------------------------------------------------ 新增：排序与搜索
 
     /** 最近使用过的模型 id 列表，逗号分隔，最新的在最前 */

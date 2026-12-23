@@ -196,7 +196,7 @@ $BT/aapt2 link -o $OUT/base.apk \
   -I $AJAR \
   --java $OUT/gen \
   --custom-package com.laevatain.aster \
-  --min-sdk-version 26 --target-sdk-version 30 \
+  --min-sdk-version 26 --target-sdk-version 33 \
   --version-code $VER_CODE --version-name "${VER_NAME}${VER_SUFFIX}" \
   $DEBUG_FLAG \
   $OUT/compiled/res.zip

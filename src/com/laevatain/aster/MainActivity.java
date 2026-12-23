@@ -138,6 +138,9 @@ public class MainActivity extends Activity {
         btnPickFile.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) { pickFile(); }
         });
+        findViewById(R.id.btnArkBrowse).setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { openArkBrowser(); }
+        });
 
         buildDrawer();
         buildModelList();
@@ -1015,6 +1018,37 @@ public class MainActivity extends Activity {
             }));
         }
 
+        // ---- 场景模式：白天 / 夜间自动换模型 ----
+        addToggle(getString(R.string.toggle_scene), Prefs.getSceneOn(this), new CompoundButton.OnCheckedChangeListener() {
+            @Override public void onCheckedChanged(CompoundButton b, boolean v) {
+                Prefs.setSceneOn(MainActivity.this, v);
+                buildDrawer();
+                if (PetService.isRunning()) sendService(PetService.ACTION_RELOAD);
+            }
+        });
+        TextView sceneHint = text(getString(R.string.hint_scene), 11, Theme.muted(this), false);
+        sceneHint.setPadding(dp(4), 0, dp(4), dp(6));
+        drawerContent.addView(sceneHint);
+
+        if (Prefs.getSceneOn(this)) {
+            drawerContent.addView(drawerItem(getString(R.string.item_scene_day),
+                    sceneModelName(Prefs.getSceneDayModel(this)), new View.OnClickListener() {
+                @Override public void onClick(View v) { pickSceneModel(true); }
+            }));
+            drawerContent.addView(drawerItem(getString(R.string.item_scene_night),
+                    sceneModelName(Prefs.getSceneNightModel(this)), new View.OnClickListener() {
+                @Override public void onClick(View v) { pickSceneModel(false); }
+            }));
+            drawerContent.addView(drawerItem(getString(R.string.item_scene_night_start),
+                    hhmm(Prefs.getSceneNightStart(this)), new View.OnClickListener() {
+                @Override public void onClick(View v) { pickSceneTime(true); }
+            }));
+            drawerContent.addView(drawerItem(getString(R.string.item_scene_night_end),
+                    hhmm(Prefs.getSceneNightEnd(this)), new View.OnClickListener() {
+                @Override public void onClick(View v) { pickSceneTime(false); }
+            }));
+        }
+
         // ---------------------------------------------------------- 语言
         drawerContent.addView(drawerDivider());
         drawerContent.addView(sectionLabel(getString(R.string.section_language)));
@@ -1098,6 +1132,69 @@ public class MainActivity extends Activity {
                             Toast.makeText(MainActivity.this,
                                     R.string.toast_sleep_range_invalid, Toast.LENGTH_SHORT).show();
                         }
+                        buildDrawer();
+                        if (PetService.isRunning()) sendService(PetService.ACTION_RELOAD);
+                    }
+                })
+                .setNegativeButton(R.string.dialog_cancel, null)
+                .show();
+    }
+
+    /** 场景模式里显示的模型名（空串 → 「不切换」） */
+    private String sceneModelName(String id) {
+        if (id == null || id.length() == 0) return getString(R.string.scene_none);
+        Model m = ModelStore.find(this, id);
+        if (m == null) return getString(R.string.scene_none);
+        String name = m.displayName(this) + " · " + m.displaySkin(this);
+        return name;
+    }
+
+    /** 选场景模式的模型（白天 / 夜间） */
+    private void pickSceneModel(final boolean day) {
+        final java.util.List<Model> all = ModelStore.all(this);
+        final int n = all.size();
+        final String[] names = new String[n + 1];
+        names[0] = getString(R.string.scene_none);
+        for (int i = 0; i < n; i++) {
+            Model m = all.get(i);
+            names[i + 1] = m.displayName(this) + " · " + m.displaySkin(this);
+        }
+        String cur = day ? Prefs.getSceneDayModel(this) : Prefs.getSceneNightModel(this);
+        int checked = 0;
+        for (int i = 0; i < n; i++) if (all.get(i).id.equals(cur)) checked = i + 1;
+
+        new AlertDialog.Builder(this)
+                .setTitle(day ? R.string.item_scene_day : R.string.item_scene_night)
+                .setSingleChoiceItems(names, checked, new DialogInterface.OnClickListener() {
+                    @Override public void onClick(DialogInterface d, int which) {
+                        String id = which == 0 ? "" : all.get(which - 1).id;
+                        if (day) Prefs.setSceneDayModel(MainActivity.this, id);
+                        else Prefs.setSceneNightModel(MainActivity.this, id);
+                        d.dismiss();
+                        buildDrawer();
+                        if (PetService.isRunning()) sendService(PetService.ACTION_RELOAD);
+                    }
+                })
+                .setNegativeButton(R.string.dialog_cancel, null)
+                .show();
+    }
+
+    /** 选场景模式的夜间起止时间 */
+    private void pickSceneTime(final boolean isStart) {
+        int cur = isStart ? Prefs.getSceneNightStart(this) : Prefs.getSceneNightEnd(this);
+        android.widget.TimePicker tp = new android.widget.TimePicker(this);
+        tp.setIs24HourView(Boolean.TRUE);
+        tp.setCurrentHour(cur / 60);
+        tp.setCurrentMinute(cur % 60);
+
+        new AlertDialog.Builder(this)
+                .setTitle(isStart ? R.string.item_scene_night_start : R.string.item_scene_night_end)
+                .setView(tp)
+                .setPositiveButton(R.string.dialog_ok, new DialogInterface.OnClickListener() {
+                    @Override public void onClick(DialogInterface d, int w) {
+                        int v = tp.getCurrentHour() * 60 + tp.getCurrentMinute();
+                        if (isStart) Prefs.setSceneNightStart(MainActivity.this, v);
+                        else Prefs.setSceneNightEnd(MainActivity.this, v);
                         buildDrawer();
                         if (PetService.isRunning()) sendService(PetService.ACTION_RELOAD);
                     }
@@ -1792,6 +1889,90 @@ public class MainActivity extends Activity {
         });
     }
 
+    // ------------------------------------------------------------ Ark-Models 浏览器
+
+    /** 已加载的 Ark-Models 索引（进程内缓存） */
+    private List<ArkModels.Entry> arkCache = null;
+
+    private void openArkBrowser() {
+        if (arkCache != null) { showArkDialog(arkCache); return; }
+        Toast.makeText(this, R.string.ark_loading, Toast.LENGTH_SHORT).show();
+        new Thread(new Runnable() { @Override public void run() {
+            String json = ArkModels.load(MainActivity.this);
+            final List<ArkModels.Entry> list = json == null ? null : ArkModels.parse(json);
+            ui.post(new Runnable() { @Override public void run() {
+                if (isFinishing()) return;
+                if (list == null || list.isEmpty()) {
+                    Toast.makeText(MainActivity.this, R.string.ark_load_failed, Toast.LENGTH_LONG).show();
+                    return;
+                }
+                arkCache = list;
+                showArkDialog(list);
+            }});
+        }}).start();
+    }
+
+    private void showArkDialog(final List<ArkModels.Entry> all) {
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setPadding(dp(16), dp(8), dp(16), 0);
+
+        final EditText search = new EditText(this);
+        search.setHint(R.string.ark_search_hint);
+        search.setSingleLine(true);
+        search.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
+        search.setTextColor(Theme.ink(this));
+        search.setHintTextColor(Theme.faint(this));
+        box.addView(search);
+
+        final android.widget.ListView lv = new android.widget.ListView(this);
+        final java.util.ArrayList<String> labels = new java.util.ArrayList<String>();
+        final java.util.ArrayList<ArkModels.Entry> shown = new java.util.ArrayList<ArkModels.Entry>();
+        final android.widget.ArrayAdapter<String> adapter = new android.widget.ArrayAdapter<String>(
+                this, android.R.layout.simple_list_item_1, labels);
+        lv.setAdapter(adapter);
+        box.addView(lv, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(400)));
+
+        final Runnable refill = new Runnable() {
+            @Override public void run() {
+                String q = search.getText().toString().trim()
+                        .toLowerCase(java.util.Locale.ROOT);
+                labels.clear();
+                shown.clear();
+                for (int i = 0; i < all.size() && shown.size() < 300; i++) {
+                    ArkModels.Entry e = all.get(i);
+                    if (!e.matches(q)) continue;
+                    shown.add(e);
+                    labels.add(e.label());
+                }
+                adapter.notifyDataSetChanged();
+            }
+        };
+        search.addTextChangedListener(new TextWatcher() {
+            @Override public void beforeTextChanged(CharSequence s, int a, int b, int c) { }
+            @Override public void onTextChanged(CharSequence s, int a, int b, int c) { }
+            @Override public void afterTextChanged(Editable s) { refill.run(); }
+        });
+        refill.run();
+
+        final AlertDialog dlg = new AlertDialog.Builder(this)
+                .setTitle(R.string.ark_title)
+                .setView(box)
+                .setNegativeButton(R.string.dialog_cancel, null)
+                .create();
+        lv.setOnItemClickListener(new android.widget.AdapterView.OnItemClickListener() {
+            @Override public void onItemClick(android.widget.AdapterView<?> p, View v, int pos, long id) {
+                if (pos < 0 || pos >= shown.size()) return;
+                ArkModels.Entry e = shown.get(pos);
+                urlInput.setText(ArkModels.treeUrl(e));
+                dlg.dismiss();
+                startImport();
+            }
+        });
+        dlg.show();
+    }
+
     private void pickFile() {
         try {
             Intent it = new Intent(Intent.ACTION_GET_CONTENT);
@@ -1945,6 +2126,14 @@ public class MainActivity extends Activity {
                 catch (Throwable t2) { }
             }
             return;
+        }
+        // Android 13+：通知是运行时权限，先要一下（不给也能跑，只是看不到前台通知）
+        if (Build.VERSION.SDK_INT >= 33
+                && checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)
+                != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            try {
+                requestPermissions(new String[]{android.Manifest.permission.POST_NOTIFICATIONS}, 201);
+            } catch (Throwable t) { }
         }
         sendService(PetService.ACTION_START);
         Toast.makeText(this, R.string.btn_starting, Toast.LENGTH_SHORT).show();

@@ -97,6 +97,13 @@
     <string name="hint_sleep_timer">Hide the pet during the selected time range to avoid disturbance at night.</string>
     <string name="item_sleep_start">Hide from</string>
     <string name="item_sleep_end">Show again at</string>
+    <string name="toggle_scene">Scene mode (time-based model)</string>
+    <string name="hint_scene">Use different models for day and night; switches automatically at the set times.</string>
+    <string name="item_scene_day">Day model</string>
+    <string name="item_scene_night">Night model</string>
+    <string name="item_scene_night_start">Night from</string>
+    <string name="item_scene_night_end">Night until</string>
+    <string name="scene_none">No switch</string>
     <string name="toast_sleep_range_invalid">Start and end time must differ</string>
 
     <string name="section_language">Language</string>
@@ -217,6 +224,11 @@
     <!-- ============================================================ 导入面板 -->
     <string name="import_hint">Paste a model direct link or archive URL (zip / 7z / rar / tar / tar.gz / tar.xz). One URL per line.</string>
     <string name="import_local_file">Local file</string>
+    <string name="import_ark_browse">Browse Ark-Models library</string>
+    <string name="ark_title">Ark-Models library</string>
+    <string name="ark_search_hint">Search operator / skin…</string>
+    <string name="ark_loading">Loading model index…</string>
+    <string name="ark_load_failed">Failed to load index — check your network</string>
     <string name="import_start">Start download</string>
     <string name="import_download_progress">Downloading %1$d KB / %2$d KB</string>
     <string name="import_download_progress_n">Downloading %1$d KB</string>
@@ -285,6 +297,8 @@
     <string name="ai_max_sec">Longest interval (sec)</string>
     <string name="ai_fixed_sec">Interval (sec)</string>
     <string name="ai_show_sec">Show each line for (sec)</string>
+    <string name="ai_tts_enable">Read lines aloud (system TTS)</string>
+    <string name="ai_tts_rate">Speech rate (50–200)</string>
     <string name="ai_section_persona">Persona</string>
     <string name="ai_persona_hint">Import a .md / .txt / .yml / .yaml / .json / .toml file, or type directly</string>
     <string name="ai_persona_import">Import file</string>
