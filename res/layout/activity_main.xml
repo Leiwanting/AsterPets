@@ -48,6 +48,17 @@
                     android:layout_marginTop="2dp" />
             </LinearLayout>
 
+            <ImageView
+                android:id="@+id/btnSettings"
+                android:layout_width="46dp"
+                android:layout_height="46dp"
+                android:layout_marginRight="8dp"
+                android:padding="12dp"
+                android:src="@drawable/ic_settings"
+                android:tint="@color/ink"
+                android:background="@drawable/bg_btn_ghost"
+                android:contentDescription="@string/settings_title" />
+
             <TextView
                 android:id="@+id/btnMenu"
                 android:layout_width="46dp"

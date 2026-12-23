@@ -115,11 +115,14 @@ public class MainActivity extends Activity {
         importProgress = findViewById(R.id.importProgress);
 
         btnMenu.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { openDrawer(); }
+        });
+        // 齿轮：独立设置页（侧边栏保留原样，两者并存）
+        findViewById(R.id.btnSettings).setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) {
-                // 设置页（原侧边栏的功能全在 SettingsActivity）；侧边栏代码保留未删
                 try {
                     startActivityForResult(new Intent(MainActivity.this, SettingsActivity.class), REQ_SETTINGS);
-                } catch (Throwable t) { openDrawer(); }
+                } catch (Throwable t) { }
             }
         });
 
