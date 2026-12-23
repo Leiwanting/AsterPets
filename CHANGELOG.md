@@ -8,6 +8,23 @@
 
 ---
 
+## [1.2.3] - 2026-12-23
+
+### 变更
+
+- **Ark-Models 模型库改走 Gitee 镜像**（`gitee.com/fuyufjh/Ark-Models`）：
+  GitHub 未登录 contents API 只有 60 次/小时，展开一个模型目录就耗 1 次，很容易撞限流
+- 粘贴 `github.com/isHarryh/Ark-Models/...` 地址时也会**自动优先用 Gitee 镜像展开**，
+  镜像缺的模型（718/977）自动回落 GitHub
+- 修：`#` 编码 —— `113_cqbw_epoque#7` 这类目录名以前拼进 URL 会被当成 fragment 截断，
+  现在 `#` → `%23` 正常解析
+
+### 版本号
+
+`versionCode` 10202 → 10203。
+
+---
+
 ## [1.2.2] - 2026-12-23
 
 ### 修复

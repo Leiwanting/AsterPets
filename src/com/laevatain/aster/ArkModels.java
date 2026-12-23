@@ -127,9 +127,28 @@ public final class ArkModels {
         return out;
     }
 
-    /** 某条索引对应的 GitHub 目录地址（直接塞给现有导入流程） */
+    /**
+     * Gitee 镜像仓库（fuyufjh/Ark-Models）。
+     *
+     * <p>GitHub 的 contents API 未登录只有 60 次/小时，展开一个模型目录就要 1 次，
+     * 很容易打满；Gitee 的 API 不卡这么死，而且国内直连也快。
+     * 镜像不是全量（718/977），缺的模型由 RepoDir 自动回落 GitHub。
+     */
+    public static final String GITEE_OWNER = "fuyufjh";
+    public static final String GITEE_REPO = "Ark-Models";
+
+    /** 某条索引对应的目录地址（Gitee 镜像优先；key 里的 # 必须转义） */
     public static String treeUrl(Entry e) {
-        return "https://github.com/isHarryh/Ark-Models/tree/main/"
-                + e.dir + "/" + e.key;
+        return "https://gitee.com/" + GITEE_OWNER + "/" + GITEE_REPO + "/tree/main/"
+                + e.dir + "/" + encodeSegment(e.key);
+    }
+
+    /** 路径段编码：把 # 等字符转义，不然 URL 解析会把 # 后面当 fragment 丢掉 */
+    private static String encodeSegment(String s) {
+        try {
+            return java.net.URLEncoder.encode(s, "UTF-8").replace("+", "%20");
+        } catch (Throwable t) {
+            return s;
+        }
     }
 }

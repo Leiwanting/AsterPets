@@ -178,11 +178,31 @@ public final class RepoDir {
     public static List<String> expandDir(Parsed p) {
         List<String> files = new ArrayList<String>();
         try {
+            // 社区 Gitee 镜像优先（GitHub API 限流 60/小时，Gitee 宽松得多）
+            Parsed mirror = giteeMirror(p);
+            if (mirror != null) {
+                walk(mirror, mirror.path, 0, files);
+                if (!files.isEmpty()) return files;
+            }
             walk(p, p.path, 0, files);
         } catch (Throwable t) {
             // 忽略，返回已收集的部分
         }
         return files;
+    }
+
+    /**
+     * 已知的 Gitee 镜像仓库映射。
+     *
+     * <p>目前只认 isHarryh/Ark-Models → fuyufjh/Ark-Models（社区维护的镜像，
+     * 覆盖 718/977 个模型；镜像没有的模型会自动回落 GitHub API）。
+     * 这样即使用户粘的是 GitHub 地址也不会撞 60 次/小时的限流。
+     */
+    private static Parsed giteeMirror(Parsed p) {
+        if (p == null || !"github.com".equals(p.host)) return null;
+        if (!"isHarryh".equalsIgnoreCase(p.owner)
+                || !"Ark-Models".equalsIgnoreCase(p.repo)) return null;
+        return new Parsed("gitee.com", "fuyufjh", "Ark-Models", p.ref, p.path, p.kind);
     }
 
     private static void walk(Parsed p, String dir, int depth, List<String> files) {
