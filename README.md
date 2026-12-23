@@ -2,8 +2,20 @@
 
 简约风格的 Android 桌面宠物。支持**明日方舟 Spine 模型**与 **Live2D 模型**，可实时调节大小、透明度、触摸区域，并支持摄像头人脸追踪驱动 Live2D。
 
-> **关于截图**：旧截图里含 Live2D 官方示例模型（其许可**明文禁止再分发**）与旧版界面，
-> 已从仓库删除；新版截图待补。
+<p align="center">
+  <img src="docs/screenshot-main.png" width="30%" alt="主界面与模型列表" />
+  <img src="docs/screenshot-models.png" width="30%" alt="已导入模型" />
+  <img src="docs/screenshot-drawer.png" width="30%" alt="设置抽屉" />
+</p>
+
+<p align="center">
+  <sub>内置模型 · 已导入分组 · 显示与触摸设置（v1.0.2 实机截图）</sub>
+</p>
+
+<p align="center">
+  <sub>⚠️ <code>docs/</code> 内的截图经过量化压缩以减小仓库体积，色彩与细节有损失，<br/>
+  实际效果请自行下载体验。</sub>
+</p>
 
 <p align="center">
   <a href="https://github.com/Leiwanting/AsterPets/releases/latest"><img alt="版本" src="https://img.shields.io/github/v/release/Leiwanting/AsterPets?include_prereleases&label=VERSION"></a>

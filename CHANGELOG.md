@@ -22,6 +22,7 @@
   「版权归属上海鹰角网络有限公司所有。不得用于商业用途，不得损害版权方的利益。」，
   **并未禁止再分发**；Ark-Models 自身全量公开、arkpets-lite 也内置白面鸮
 - README / THIRD-PARTY.md / licenses/README.md / 四语言应用文案同步更新
+- 补回 `docs/` 三张 v1.0.2 实机截图（均为内置 Spine 模型，不含 Live2D 示例）
 
 ### 保留（v1.0.1 已做）
 
