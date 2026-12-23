@@ -487,25 +487,42 @@ function bootSpine(){
        * 完整塞进窗口就要缩到 0.48 倍，整体变得很小。
        * 用户可能更想保持原大小、只看中间一段，所以做成可关。
        */
+      var base = fitFor(bind.I);
       if (CFG.fitWide === false) {
-        var base = fitFor(bind.I);
         targetX = base.x; targetY = base.y; targetS = base.scale;
         return;
       }
       var f = fitFor(name);
-      targetX = f.x; targetY = f.y; targetS = f.scale;
+
+      /**
+       * 只有「明显更大 / 更宽」的动作才用自己算的 fit。
+       *
+       * 之前每个动作都用各自包围盒重算缩放与居中，戳一戳（Interact）的
+       * 包围盒和待机只差 5~8%（白面鸮 /1 高度 +8%），于是每戳一下就悄悄
+       * 缩小一圈；凯尔希 Interact 的包围盒中心右移 24 单位，模型就被推左。
+       * 这里加阈值：宽高比 > 1.3（Sleep 这类躺平宽幅），或者比待机
+       * 宽 45% / 高 25% 以上（Special、动态立绘），才换适配。
+       */
+      var useOwn = false;
+      if (name !== bind.I && f && base && f.bw > 0 && base.bw > 0) {
+        useOwn = (f.bw / f.bh > 1.3)
+              || (f.bw > base.bw * 1.45)
+              || (f.bh > base.bh * 1.25);
+      }
+      var chosen = useOwn ? f : base;
+      targetX = chosen.x; targetY = chosen.y; targetS = chosen.scale;
 
       /**
        * 窗口随动作调整尺寸。
        *
        * 躺/坐动作比待机宽（Wisadel/1 的 Sleep 宽 15%），
-       * 窗口固定时模型只能在窗口内缩小，看起来「被挤住」。
+       * 窗口固定时模型只能在窗口内缩放，看起来像「被挤住」。
        *
        * 这里把动作的宽高比报给原生，由原生调整窗口。
        * 只在开关打开时生效，避免频繁改窗口导致抖动。
        */
-      if (CFG.autoResize && window.AsterNative && AsterNative.onNeedSize && f.bw && f.bh) {
-        try { AsterNative.onNeedSize(f.bw, f.bh); } catch (e) { }
+      if (CFG.autoResize && window.AsterNative && AsterNative.onNeedSize && chosen.bw && chosen.bh) {
+        try { AsterNative.onNeedSize(chosen.bw, chosen.bh); } catch (e) { }
       }
     }
     function backToIdle(){ _wacc = 0; setSt("I"); play(bind.I, true); }
