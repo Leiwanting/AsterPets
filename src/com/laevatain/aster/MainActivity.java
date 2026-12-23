@@ -164,7 +164,15 @@ public class MainActivity extends Activity {
     @Override protected void onResume() {
         super.onResume();
         updateToggleButton();
+        boolean now = AsterAccessibilityService.isReady();
+        if (now != accWasReadyMain) {
+            accWasReadyMain = now;
+            buildDrawer();
+            if (PetService.isRunning()) sendService(PetService.ACTION_RELOAD);
+        }
     }
+
+    private boolean accWasReadyMain = false;
 
     // ------------------------------------------------------------- 启动动画
 
@@ -960,6 +968,7 @@ public class MainActivity extends Activity {
         addToggle(getString(R.string.toggle_hit_layer), Prefs.getHitLayer(this), new CompoundButton.OnCheckedChangeListener() {
             @Override public void onCheckedChanged(CompoundButton b, boolean v) {
                 Prefs.setHitLayer(MainActivity.this, v);
+                buildDrawer();
                 if (PetService.isRunning()) sendService(PetService.ACTION_RELOAD);
             }
         });
@@ -967,7 +976,23 @@ public class MainActivity extends Activity {
         hitHint.setPadding(dp(4), 0, dp(4), dp(6));
         drawerContent.addView(hitHint);
 
-        addSeekRow(getString(R.string.seek_hit_ratio), "%", 75,
+        if (Prefs.getHitLayer(this)) {
+            final boolean accOn = AsterAccessibilityService.isReady();
+            drawerContent.addView(drawerItem(getString(R.string.item_acc_overlay),
+                    getString(accOn ? R.string.acc_overlay_on : R.string.acc_overlay_off),
+                    new View.OnClickListener() {
+                @Override public void onClick(View v) {
+                    try {
+                        startActivity(new Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS));
+                    } catch (Throwable t) { }
+                }
+            }));
+            TextView accHint = text(getString(R.string.hint_acc_overlay), 11, Theme.muted(this), false);
+            accHint.setPadding(dp(4), 0, dp(4), dp(6));
+            drawerContent.addView(accHint);
+        }
+
+        addSeekRow(getString(R.string.seek_hit_ratio), "%", 125,
                 Math.round((Prefs.getHitRatio(this) - 0.25f) * 100), 1f, 25f, new SeekBar.OnSeekBarChangeListener() {
             @Override public void onProgressChanged(SeekBar sb, int p, boolean fromUser) { }
             @Override public void onStartTrackingTouch(SeekBar sb) { }

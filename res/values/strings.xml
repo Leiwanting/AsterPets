@@ -57,6 +57,12 @@
 
     <string name="section_touch">Touch</string>
     <string name="toggle_hit_layer">Separate touch area (recommended)</string>
+    <string name="acc_service_label">AsterPets overlay</string>
+    <string name="acc_service_desc">Used only so the separate touch-window overlay can stay fully opaque on Android 12+. It does not read screen content.</string>
+    <string name="item_acc_overlay">Accessibility overlay (fixes dimming)</string>
+    <string name="acc_overlay_on">Enabled</string>
+    <string name="acc_overlay_off">Not enabled · tap to enable</string>
+    <string name="hint_acc_overlay">On Android 12+ the system limits non-touchable windows to 80% opacity, so the pet looks dim when the separate touch window is on. Enabling this accessibility service exempts it.</string>
     <string name="hint_hit_layer">The render window stops receiving touches, so empty space no longer blocks other apps.\nOnly a smaller area sized by the slider below handles dragging and taps.</string>
     <string name="seek_hit_ratio">Touch area ratio</string>
     <string name="seek_hit_offset">Touch area vertical offset</string>

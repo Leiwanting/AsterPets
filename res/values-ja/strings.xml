@@ -52,6 +52,12 @@
 
     <string name="section_touch">タッチ</string>
     <string name="toggle_hit_layer">タッチ領域を分離（推奨）</string>
+    <string name="acc_service_label">AsterPets オーバーレイ</string>
+    <string name="acc_service_desc">Android 12+ で「独立タッチウィンドウ」の透過ウィンドウが 80% 不透明度に制限されるのを回避するためだけに使います。画面内容は読み取りません。</string>
+    <string name="item_acc_overlay">アクセシビリティオーバーレイ（薄くなるのを修正）</string>
+    <string name="acc_overlay_on">有効</string>
+    <string name="acc_overlay_off">無効 · タップして有効化</string>
+    <string name="hint_acc_overlay">Android 12+ ではタッチ不可のフローティングウィンドウが 80% 不透明度に制限されます（独立タッチウィンドウを開くと薄く見える原因）。このアクセシビリティサービスを有効にすると適用外になります。</string>
     <string name="hint_hit_layer">オンにすると描画ウィンドウがタッチを受け取らなくなり、空白部分が他のアプリを遮らなくなります。\n下の比率で決まる小さい領域だけがドラッグとタップを担当します。</string>
     <string name="seek_hit_ratio">タッチ領域の比率</string>
     <string name="seek_hit_offset">タッチ領域の上下オフセット</string>

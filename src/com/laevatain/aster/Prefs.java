@@ -56,8 +56,8 @@ public final class Prefs {
     public static void setWinH(Context c, int v) { sp(c).edit().putInt("win_h", Math.max(0, v)).apply(); }
 
     /** 触摸判定区相对渲染窗口的比例（0.25 ~ 1.0） */
-    public static float getHitRatio(Context c) { return clamp(sp(c).getFloat("hit_ratio", 1.0f), 0.25f, 1.0f); }
-    public static void setHitRatio(Context c, float v) { sp(c).edit().putFloat("hit_ratio", clamp(v, 0.25f, 1.0f)).apply(); }
+    public static float getHitRatio(Context c) { return clamp(sp(c).getFloat("hit_ratio", 1.2f), 0.25f, 1.5f); }
+    public static void setHitRatio(Context c, float v) { sp(c).edit().putFloat("hit_ratio", clamp(v, 0.25f, 1.5f)).apply(); }
 
     /** 触摸判定区垂直偏移（占窗口高度的比例，-0.5 ~ 0.5，正值往下） */
     public static float getHitOffsetY(Context c) { return clamp(sp(c).getFloat("hit_offset_y", 0f), -0.5f, 0.5f); }

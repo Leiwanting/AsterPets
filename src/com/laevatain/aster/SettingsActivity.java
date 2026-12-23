@@ -45,6 +45,18 @@ public class SettingsActivity extends Activity {
         super.attachBaseContext(Lang.wrap(newBase));
     }
 
+    private boolean accWasReady = false;
+
+    @Override protected void onResume() {
+        super.onResume();
+        boolean now = AsterAccessibilityService.isReady();
+        if (now != accWasReady) {
+            accWasReady = now;
+            buildSettings();     // 从系统无障碍设置回来，刷新「已开启/未开启」
+            if (PetService.isRunning()) sendService(PetService.ACTION_RELOAD);
+        }
+    }
+
     @Override protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_settings);
@@ -169,6 +181,7 @@ private void buildSettings() {
         addToggle(getString(R.string.toggle_hit_layer), Prefs.getHitLayer(this), new CompoundButton.OnCheckedChangeListener() {
             @Override public void onCheckedChanged(CompoundButton b, boolean v) {
                 Prefs.setHitLayer(SettingsActivity.this, v);
+                buildSettings();          // 让下面的无障碍覆盖层条目显示/隐藏
                 if (PetService.isRunning()) sendService(PetService.ACTION_RELOAD);
             }
         });
@@ -176,7 +189,23 @@ private void buildSettings() {
         hitHint.setPadding(dp(4), 0, dp(4), dp(6));
         content.addView(hitHint);
 
-        addSeekRow(getString(R.string.seek_hit_ratio), "%", 75,
+        if (Prefs.getHitLayer(this)) {
+            final boolean accOn = AsterAccessibilityService.isReady();
+            content.addView(drawerItem(getString(R.string.item_acc_overlay),
+                    getString(accOn ? R.string.acc_overlay_on : R.string.acc_overlay_off),
+                    new View.OnClickListener() {
+                @Override public void onClick(View v) {
+                    try {
+                        startActivity(new Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS));
+                    } catch (Throwable t) { }
+                }
+            }));
+            TextView accHint = text(getString(R.string.hint_acc_overlay), 11, Theme.muted(this), false);
+            accHint.setPadding(dp(4), 0, dp(4), dp(6));
+            content.addView(accHint);
+        }
+
+        addSeekRow(getString(R.string.seek_hit_ratio), "%", 125,
                 Math.round((Prefs.getHitRatio(this) - 0.25f) * 100), 1f, 25f, new SeekBar.OnSeekBarChangeListener() {
             @Override public void onProgressChanged(SeekBar sb, int p, boolean fromUser) { }
             @Override public void onStartTrackingTouch(SeekBar sb) { }

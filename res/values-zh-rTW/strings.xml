@@ -52,6 +52,12 @@
 
     <string name="section_touch">觸控</string>
     <string name="toggle_hit_layer">獨立觸控區（建議）</string>
+    <string name="acc_service_label">AsterPets 覆蓋層</string>
+    <string name="acc_service_desc">僅用於讓「獨立觸控視窗」在 Android 12+ 上不被系統壓到 80% 透明度，不讀取螢幕內容。</string>
+    <string name="item_acc_overlay">無障礙覆蓋層（修復變淡）</string>
+    <string name="acc_overlay_on">已開啟</string>
+    <string name="acc_overlay_off">未開啟 · 點此去開啟</string>
+    <string name="hint_acc_overlay">Android 12+ 會把「不可觸摸的懸浮視窗」限制在 80% 不透明度 —— 開了獨立觸控視窗後人物看起來會變淡。開啟這個無障礙服務後會被系統豁免，恢復完全不透明。</string>
     <string name="hint_hit_layer">開啟後繪製視窗不接收觸控，空白處不再擋住其他應用程式；\n只由下方比例決定的小視窗負責拖曳與點擊。</string>
     <string name="seek_hit_ratio">觸控區比例</string>
     <string name="seek_hit_offset">觸控區上下位移</string>

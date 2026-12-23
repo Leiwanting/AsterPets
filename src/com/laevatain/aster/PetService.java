@@ -72,6 +72,8 @@ public class PetService extends Service {
     private int winW = 200, winH = 240;
     private float scale = 1.0f;
     private boolean useHitLayer = false;
+    /** 上次建窗口时无障碍服务是否已就绪，用来判断要不要重建窗口 */
+    private boolean lastAccReady = false;
     private float hitRatio = 1.0f;
     private float hitOffsetY = 0f;
     private View hitView;
@@ -407,6 +409,18 @@ public class PetService extends Service {
         } catch (Throwable t) { Log.w(TAG, "startForeground failed: " + t); }
         if (ACTION_RELOAD.equals(action) || ACTION_START.equals(action) || intent == null) {
             if (running && webView != null) {
+                // 独立触控窗口 / 无障碍覆盖层开关变了：窗口类型和触摸标志要重建
+                boolean needRebuild = (Prefs.getHitLayer(this) != useHitLayer)
+                        || (AsterAccessibilityService.isReady() != lastAccReady);
+                if (needRebuild) {
+                    int keepX = posX, keepY = posY;
+                    removeWindow();
+                    buildWindow();
+                    posX = keepX; posY = keepY;
+                    moveTo(keepX, keepY);
+                    loadPage();
+                    return START_STICKY;
+                }
                 // 已运行：重新加载页面（切换模型 / 修改设置后调用）
                 int oldW = winW, oldH = winH;
                 applySize();
@@ -579,7 +593,7 @@ public class PetService extends Service {
                 }
             });
         }
-        wm.addView(webView, lp);
+        activeWm().addView(webView, lp);
 
         if (useHitLayer) addHitWindow();
     }
@@ -614,7 +628,7 @@ public class PetService extends Service {
                     return handleTouch(ev);
                 }
             });
-            wm.addView(v, hitLp);
+            activeWm().addView(v, hitLp);
             hitView = v;
         } catch (Throwable t) {
             Log.e(TAG, "addHitWindow failed", t);
@@ -630,7 +644,21 @@ public class PetService extends Service {
     }
 
     private int overlayType() {
+        // Android 12+ 会把「不可触摸的悬浮窗」压到 80% 不透明度（独立触控窗口启用时
+        // 渲染窗口必须 FLAG_NOT_TOUCHABLE）。无障碍覆盖层不受这条限制，用它就恢复正常。
+        if (useHitLayer && AsterAccessibilityService.isReady()) {
+            return WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY;
+        }
         return WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY;   // minSdk 26
+    }
+
+    /** 加窗口用的 WindowManager：无障碍覆盖层模式下要用无障碍服务的那个 */
+    private WindowManager activeWm() {
+        if (useHitLayer && AsterAccessibilityService.isReady()) {
+            WindowManager aw = AsterAccessibilityService.windowManager();
+            if (aw != null) return aw;
+        }
+        return wm;
     }
 
     private void removeWindow() {
@@ -679,6 +707,7 @@ public class PetService extends Service {
         useHitLayer = Prefs.getHitLayer(this);
         hitRatio = Prefs.getHitRatio(this);
         hitOffsetY = Prefs.getHitOffsetY(this);
+        lastAccReady = AsterAccessibilityService.isReady();
     }
 
     /**
