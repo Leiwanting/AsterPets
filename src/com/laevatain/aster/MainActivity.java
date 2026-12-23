@@ -158,11 +158,112 @@ public class MainActivity extends Activity {
         buildDrawer();
         buildModelList();
         ensureBuiltinPreviews();
+        showSplashIfNeeded();
     }
 
     @Override protected void onResume() {
         super.onResume();
         updateToggleButton();
+    }
+
+    // ------------------------------------------------------------- 启动动画
+
+    /** 启动动画每次进程只播一次（语言切换 / recreate 不会再播） */
+    private static boolean sSplashShown = false;
+
+    /**
+     * 启动动画：图标弹性放大 + 光晕扩散 + 名称/副标题渐显，整页淡出进入主界面。
+     * 用代码而不是布局做，因为只在首帧盖一层、之后整个移除，几乎不占资源。
+     */
+    private void showSplashIfNeeded() {
+        if (sSplashShown) return;
+        sSplashShown = true;
+        try {
+            final android.widget.FrameLayout root = findViewById(R.id.root);
+            if (root == null) return;
+
+            final android.widget.FrameLayout overlay = new android.widget.FrameLayout(this);
+            overlay.setBackgroundColor(Theme.bg(this));
+            root.addView(overlay, new android.widget.FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+
+            android.widget.LinearLayout box = new android.widget.LinearLayout(this);
+            box.setOrientation(android.widget.LinearLayout.VERTICAL);
+            box.setGravity(Gravity.CENTER_HORIZONTAL);
+            overlay.addView(box, new android.widget.FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER));
+
+            // 图标 + 背后的光晕
+            android.widget.FrameLayout iconWrap = new android.widget.FrameLayout(this);
+            box.addView(iconWrap, new android.widget.LinearLayout.LayoutParams(dp(124), dp(124)));
+
+            final View ring = new View(this);
+            GradientDrawable rg = new GradientDrawable();
+            rg.setShape(GradientDrawable.OVAL);
+            rg.setColor(Theme.accentSoft(this));
+            ring.setBackground(rg);
+            android.widget.FrameLayout.LayoutParams rlp = new android.widget.FrameLayout.LayoutParams(
+                    dp(92), dp(92), Gravity.CENTER);
+            iconWrap.addView(ring, rlp);
+
+            final android.widget.ImageView icon = new android.widget.ImageView(this);
+            icon.setImageResource(R.mipmap.ic_launcher);
+            android.widget.FrameLayout.LayoutParams ilp = new android.widget.FrameLayout.LayoutParams(
+                    dp(88), dp(88), Gravity.CENTER);
+            iconWrap.addView(icon, ilp);
+
+            final TextView name = new TextView(this);
+            name.setText(R.string.app_name);
+            name.setTextColor(Theme.ink(this));
+            name.setTextSize(TypedValue.COMPLEX_UNIT_SP, 26);
+            name.setTypeface(Typeface.DEFAULT_BOLD);
+            android.widget.LinearLayout.LayoutParams nlp = new android.widget.LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            nlp.topMargin = dp(16);
+            box.addView(name, nlp);
+
+            final TextView sub = new TextView(this);
+            sub.setText(R.string.app_subtitle);
+            sub.setTextColor(Theme.muted(this));
+            sub.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
+            android.widget.LinearLayout.LayoutParams slp = new android.widget.LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            slp.topMargin = dp(4);
+            box.addView(sub, slp);
+
+            // 初始状态
+            icon.setAlpha(0f); icon.setScaleX(0.7f); icon.setScaleY(0.7f);
+            ring.setAlpha(0f); ring.setScaleX(0.6f); ring.setScaleY(0.6f);
+            name.setAlpha(0f); name.setTranslationY(dp(12));
+            sub.setAlpha(0f);
+
+            // 图标弹性放大
+            icon.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(440)
+                    .setInterpolator(new android.view.animation.OvershootInterpolator(1.3f)).start();
+            // 光晕扩散淡出
+            ring.animate().alpha(0.95f).scaleX(1f).scaleY(1f).setDuration(260)
+                    .setStartDelay(120).withEndAction(new Runnable() {
+                @Override public void run() {
+                    ring.animate().alpha(0f).scaleX(1.8f).scaleY(1.8f)
+                            .setDuration(520).start();
+                }
+            }).start();
+            // 名称与副标题渐显
+            name.animate().alpha(1f).translationY(0).setStartDelay(180).setDuration(300).start();
+            sub.animate().alpha(1f).setStartDelay(280).setDuration(300).start();
+
+            // 播完淡出，移除整个 overlay
+            overlay.postDelayed(new Runnable() {
+                @Override public void run() {
+                    overlay.animate().alpha(0f).setDuration(240)
+                            .withEndAction(new Runnable() {
+                        @Override public void run() {
+                            try { root.removeView(overlay); } catch (Throwable t) { }
+                        }
+                    }).start();
+                }
+            }, 1150L);
+        } catch (Throwable t) { }
     }
 
     // ------------------------------------------------------------- 基础工具
