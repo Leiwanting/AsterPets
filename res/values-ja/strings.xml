@@ -159,6 +159,7 @@
     <string name="log_no_category">(この分類のログはありません)</string>
 
     <!-- ============================================================ アプリについて -->
+    <string name="settings_title">設定</string>
     <string name="about_title">このアプリについて</string>
     <string name="about_back">戻る</string>
     <string name="about_desc">シンプルな Android デスクトップペット\nアークナイツの Spine モデルと Live2D に対応</string>

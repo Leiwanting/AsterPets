@@ -860,12 +860,18 @@ public class PetService extends Service {
                 boolean wasDrag = dragging;
                 dragging = false;
                 if (ev.getActionMasked() == MotionEvent.ACTION_UP) {
-                    if (!wasDrag && System.currentTimeMillis() - downTime < 600) {
-                        // 点的是头还是身体？头顶 42% 算头
+                    long held = System.currentTimeMillis() - downTime;
+                    if (!wasDrag && held < 600) {
+                        // 轻点：点头部 / 身体（头顶 42% 算头）
                         float localY = ev.getRawY() - posY;
                         boolean head = localY < winH * 0.42f;
                         js("window._onTap&&window._onTap(" + (head ? "'head'" : "'body'") + ")");
                         onTapSay();          // 轻点说一句话
+                    } else if (!wasDrag) {
+                        // 长按（≥600ms 没拖动）：特殊动作
+                        try { webView.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS); } catch (Throwable t) { }
+                        js("window._onTap&&window._onTap('special')");
+                        onTapSay();
                     } else if (wasDrag) {
                         float dens = getResources().getDisplayMetrics().density;
                         float speed = (float) Math.hypot(touchVx, touchVy) / dens;

@@ -566,9 +566,9 @@ function bootSpine(){
     };
     window._onTap = function(where){
       if (curSt === "ML" || curSt === "MR") { _wacc = 0; }
-      // 摸头 / 摸身体：有 Special 时，摸身体播 Special；摸头（或不支持）播 Interact
-      if (where === "body" && bind.P && !dis.P) {
-        _tapP = true; setSt("P"); play(bind.P, false); return;
+      // 长按 → 特殊动作（Special），没有就退回 Interact
+      if (where === "special") {
+        if (bind.P && !dis.P) { _tapP = true; setSt("P"); play(bind.P, false); return; }
       }
       if (bind.A) { _tapP = false; setSt("A"); play(bind.A, false); }
       else if (bind.P) { _tapP = true; setSt("P"); play(bind.P, false); }

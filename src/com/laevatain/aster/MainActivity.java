@@ -44,6 +44,7 @@ public class MainActivity extends Activity {
 
     private static final int REQ_OVERLAY = 100;
     private static final int REQ_PICK_FILE = 101;
+    private static final int REQ_SETTINGS = 102;
 
     private final Handler ui = new Handler(Looper.getMainLooper());
 
@@ -63,6 +64,9 @@ public class MainActivity extends Activity {
 
     /** 模型列表搜索关键词，null 表示未搜索 */
     private String searchQuery = null;
+
+    /** 本页创建时生效的语言，用来判断设置页回来后要不要 recreate */
+    private String appliedLang = "";
 
     @Override protected void onDestroy() {
         // 兜底：Activity 被系统回收时不一定走 Dialog.onDismiss，
@@ -87,6 +91,7 @@ public class MainActivity extends Activity {
         CrashHandler.install(this);
         enableWebViewDebugIfDebuggable();
         setContentView(R.layout.activity_main);
+        appliedLang = Prefs.getLang(this) == null ? "" : Prefs.getLang(this);
         // 显示版本号，方便确认装的是哪一版（Alpha 阶段频繁迭代）
         try {
             TextView tvv = findViewById(R.id.tvVersion);
@@ -110,7 +115,12 @@ public class MainActivity extends Activity {
         importProgress = findViewById(R.id.importProgress);
 
         btnMenu.setOnClickListener(new View.OnClickListener() {
-            @Override public void onClick(View v) { openDrawer(); }
+            @Override public void onClick(View v) {
+                // 设置页（原侧边栏的功能全在 SettingsActivity）；侧边栏代码保留未删
+                try {
+                    startActivityForResult(new Intent(MainActivity.this, SettingsActivity.class), REQ_SETTINGS);
+                } catch (Throwable t) { openDrawer(); }
+            }
         });
 
         // 启动后延迟检查更新，避免和首屏渲染抢资源
@@ -2006,6 +2016,14 @@ public class MainActivity extends Activity {
         }
         if (requestCode == REQ_PICK_FILE && resultCode == RESULT_OK && data != null && data.getData() != null) {
             importFromUri(data.getData());
+        }
+        if (requestCode == REQ_SETTINGS) {
+            if (data != null && data.getBooleanExtra("open_import", false)) openImport();
+            // 设置页里可能改了语言：语言变了就重建本页，否则只刷新列表
+            if (!appliedLang.equals(Prefs.getLang(this))) { recreate(); return; }
+            buildModelList();
+            buildDrawer();
+            updateToggleButton();
         }
     }
 

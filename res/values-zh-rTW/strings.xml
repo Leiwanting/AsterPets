@@ -159,6 +159,7 @@
     <string name="log_no_category">(此分類尚無日誌)</string>
 
     <!-- ============================================================ 關於 -->
+    <string name="settings_title">設定</string>
     <string name="about_title">關於</string>
     <string name="about_back">返回</string>
     <string name="about_desc">簡約風格的 Android 桌面寵物\n支援明日方舟 Spine 模型與 Live2D</string>

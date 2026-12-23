@@ -164,6 +164,7 @@
     <string name="log_no_category">(no log in this category)</string>
 
     <!-- ============================================================ 关于 -->
+    <string name="settings_title">Settings</string>
     <string name="about_title">About</string>
     <string name="about_back">Back</string>
     <string name="about_desc">A minimal Android desktop pet.\nSupports Arknights Spine models and Live2D.</string>
