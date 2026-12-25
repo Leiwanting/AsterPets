@@ -98,12 +98,20 @@
     <string name="dialog_reset">リセット</string>
     <string name="toast_reset_done">設定を初期値に戻しました</string>
     <string name="section_multi">マルチペット</string>
-    <string name="toggle_pet2">2 匹目のペット</string>
-    <string name="hint_pet2">同時に 2 匹：2 匹目は専用のモデル・位置・サイズを持ちます。</string>
-    <string name="item_pet2_model">2 匹目のモデル</string>
-    <string name="item_pet2_model_unset">未選択</string>
-    <string name="seek_pet2_scale">2 匹目のサイズ</string>
-
+    <string name="hint_multi">メイン + 追加ペット。それぞれ専用のモデル・位置・サイズを持ちます。</string>
+    <string name="item_pet_manage">ペット管理</string>
+    <string name="item_pet_manage_sub">全 %1$d 匹</string>
+    <string name="item_pet_add">+ ペット追加</string>
+    <string name="item_pet_add_sub">もう一匹</string>
+    <string name="pet_main">メイン</string>
+    <string name="pet_menu_change_model">モデル変更</string>
+    <string name="pet_menu_size">サイズ</string>
+    <string name="pet_menu_reset_pos">位置リセット</string>
+    <string name="pet_menu_delete">削除</string>
+    <string name="toggle_phys">物理エンジン（投げる）</string>
+    <string name="hint_phys">オフにするとドラッグを離しても飛びません。</string>
+    <string name="toggle_phys_collide">物理衝突</string>
+    <string name="hint_phys_collide">画面端や他のペットとぶつかると反発。オフなら止まります。</string>
     <string name="section_power">省電力</string>
     <string name="toggle_sleep_timer">時間帯で自動的に隠す</string>
     <string name="hint_sleep_timer">指定した時間帯はペットを隠して、夜間の邪魔にならないようにします。</string>

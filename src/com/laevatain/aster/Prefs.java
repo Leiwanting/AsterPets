@@ -69,7 +69,7 @@ public final class Prefs {
      * 不同 ROM 的手势导航条高度差别很大（华为 24dp、小米 20dp、三星 16dp），
      * 写死 12% 在某些机器上仍会被盖住一点。做成可调，用户自己拖到合适。
      */
-    public static float getPadBottom(Context c) { return clamp(sp(c).getFloat("pad_bottom", 0.16f), 0f, 0.35f); }
+    public static float getPadBottom(Context c) { return clamp(sp(c).getFloat("pad_bottom", 0.04f), 0f, 0.35f); }
     public static void setPadBottom(Context c, float v) { sp(c).edit().putFloat("pad_bottom", clamp(v, 0f, 0.35f)).apply(); }
 
     /**
@@ -270,33 +270,76 @@ public final class Prefs {
     }
     public static void resetPos(Context c) { sp(c).edit().remove("pos_x").remove("pos_y").apply(); }
 
-    // ------------------------------------------------------------ 多宠物（第二只）
+    // ------------------------------------------------------------ 多宠物（额外宠物）
 
-    /** 第二只宠物开关 */
-    public static boolean getPet2On(Context c) { return sp(c).getBoolean("pet2_on", false); }
-    public static void setPet2On(Context c, boolean v) { sp(c).edit().putBoolean("pet2_on", v).apply(); }
-
-    /** 第二只宠物用的模型 id，空串 = 未设置 */
-    public static String getPet2Model(Context c) { return sp(c).getString("pet2_model", ""); }
-    public static void setPet2Model(Context c, String v) {
-        sp(c).edit().putString("pet2_model", v == null ? "" : v).apply();
+    /** 额外宠物（第二只及以后）的一条记录 */
+    public static final class ExtraPet {
+        public String model = "";
+        public float scale = 1f;
+        public int x = Integer.MIN_VALUE;
+        public int y = Integer.MIN_VALUE;
     }
 
-    /** 第二只的大小倍率（乘在整体大小上），0.4 ~ 2.5 */
-    public static float getPet2Scale(Context c) {
-        return clamp(sp(c).getFloat("pet2_scale", 1.0f), 0.4f, 2.5f);
-    }
-    public static void setPet2Scale(Context c, float v) {
-        sp(c).edit().putFloat("pet2_scale", clamp(v, 0.4f, 2.5f)).apply();
+    /** 读额外宠物列表（JSON 存在 prefs 里） */
+    public static java.util.List<ExtraPet> getExtraPets(Context c) {
+        java.util.List<ExtraPet> out = new java.util.ArrayList<ExtraPet>();
+        try {
+            org.json.JSONArray a = new org.json.JSONArray(sp(c).getString("extra_pets", "[]"));
+            for (int i = 0; i < a.length(); i++) {
+                org.json.JSONObject o = a.optJSONObject(i);
+                if (o == null) continue;
+                ExtraPet p = new ExtraPet();
+                p.model = o.optString("model", "");
+                p.scale = (float) o.optDouble("scale", 1.0);
+                p.x = o.optInt("x", Integer.MIN_VALUE);
+                p.y = o.optInt("y", Integer.MIN_VALUE);
+                out.add(p);
+            }
+        } catch (Throwable t) { }
+        return out;
     }
 
-    /** 第二只的位置 */
-    public static int getPos2X(Context c) { return sp(c).getInt("pos2_x", Integer.MIN_VALUE); }
-    public static int getPos2Y(Context c) { return sp(c).getInt("pos2_y", Integer.MIN_VALUE); }
-    public static void setPos2(Context c, int x, int y) {
-        sp(c).edit().putInt("pos2_x", x).putInt("pos2_y", y).apply();
+    public static void setExtraPets(Context c, java.util.List<ExtraPet> list) {
+        try {
+            org.json.JSONArray a = new org.json.JSONArray();
+            for (ExtraPet p : list) {
+                org.json.JSONObject o = new org.json.JSONObject();
+                o.put("model", p.model == null ? "" : p.model);
+                o.put("scale", p.scale);
+                o.put("x", p.x);
+                o.put("y", p.y);
+                a.put(o);
+            }
+            sp(c).edit().putString("extra_pets", a.toString()).apply();
+        } catch (Throwable t) { }
     }
-    public static void resetPos2(Context c) { sp(c).edit().remove("pos2_x").remove("pos2_y").apply(); }
+
+    /** 某只额外宠物（index 从 0 起）记位置 */
+    public static void setExtraPos(Context c, int index, int x, int y) {
+        java.util.List<ExtraPet> list = getExtraPets(c);
+        if (index < 0 || index >= list.size()) return;
+        list.get(index).x = x;
+        list.get(index).y = y;
+        setExtraPets(c, list);
+    }
+
+    public static void resetExtraPos(Context c, int index) {
+        java.util.List<ExtraPet> list = getExtraPets(c);
+        if (index < 0 || index >= list.size()) return;
+        list.get(index).x = Integer.MIN_VALUE;
+        list.get(index).y = Integer.MIN_VALUE;
+        setExtraPets(c, list);
+    }
+
+    // ------------------------------------------------------------ 物理
+
+    /** 物理引擎（甩出）：关掉后松手不会飞出去 */
+    public static boolean getPhysOn(Context c) { return sp(c).getBoolean("phys_on", true); }
+    public static void setPhysOn(Context c, boolean v) { sp(c).edit().putBoolean("phys_on", v).apply(); }
+
+    /** 物理碰撞：关掉后撞到屏幕边缘直接停，也不和其它宠物碰撞 */
+    public static boolean getPhysCollide(Context c) { return sp(c).getBoolean("phys_collide", true); }
+    public static void setPhysCollide(Context c, boolean v) { sp(c).edit().putBoolean("phys_collide", v).apply(); }
 
     private static float clamp(float v, float lo, float hi) {
         if (Float.isNaN(v)) return lo;

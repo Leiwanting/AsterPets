@@ -98,12 +98,20 @@
     <string name="dialog_reset">重設</string>
     <string name="toast_reset_done">設定已恢復預設</string>
     <string name="section_multi">多寵物</string>
-    <string name="toggle_pet2">第二隻寵物</string>
-    <string name="hint_pet2">同時養兩隻：第二隻有各自的模型、位置和大小。</string>
-    <string name="item_pet2_model">第二隻的模型</string>
-    <string name="item_pet2_model_unset">未選擇</string>
-    <string name="seek_pet2_scale">第二隻大小</string>
-
+    <string name="hint_multi">主寵物 + 額外寵物，每隻都有自己的模型、位置和大小。</string>
+    <string name="item_pet_manage">管理寵物</string>
+    <string name="item_pet_manage_sub">共 %1$d 隻</string>
+    <string name="item_pet_add">+ 新增寵物</string>
+    <string name="item_pet_add_sub">再養一隻</string>
+    <string name="pet_main">主寵物</string>
+    <string name="pet_menu_change_model">更換模型</string>
+    <string name="pet_menu_size">大小</string>
+    <string name="pet_menu_reset_pos">重設位置</string>
+    <string name="pet_menu_delete">刪除</string>
+    <string name="toggle_phys">物理引擎（甩出）</string>
+    <string name="hint_phys">關掉後拖曳鬆手不會甩出去。</string>
+    <string name="toggle_phys_collide">物理碰撞</string>
+    <string name="hint_phys_collide">碰到螢幕邊緣或其它寵物會反彈；關掉後直接停下。</string>
     <string name="section_power">省電</string>
     <string name="toggle_sleep_timer">定時自動隱藏</string>
     <string name="hint_sleep_timer">在選定的時間區間內隱藏桌寵，避免夜間打擾。</string>

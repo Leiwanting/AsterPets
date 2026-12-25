@@ -186,7 +186,7 @@ public class PetService extends Service {
     /** 某只宠物的角色名（给 AI 当语气参考） */
     private String currentCharacterName(Unit u) {
         try {
-            Model m = ModelStore.find(this, u == null ? Prefs.getModel(this) : u.modelId());
+            Model m = ModelStore.find(this, u == null ? Prefs.getModel(this) : u.model);
             return m == null ? "" : m.displayName(this);
         } catch (Throwable t) {
             return "";
@@ -344,8 +344,8 @@ public class PetService extends Service {
                 boolean needRebuild = (Prefs.getHitLayer(this) != useHitLayer)
                         || (AsterAccessibilityService.isReady() != lastAccReady);
                 // 第二只是否启用 / 数量变化 → 也要重建
-                boolean countChanged = (units.size() != (wantSecond() ? 2 : 1));
-                if (needRebuild || countChanged) {
+                boolean petsChanged = !unitsMatchPrefs();
+                if (needRebuild || petsChanged) {
                     rebuildUnits();
                     return START_STICKY;
                 }
@@ -386,35 +386,70 @@ public class PetService extends Service {
         }
     }
 
-    /** 第二只宠物是否启用（要开了开关且模型还存在） */
-    private boolean wantSecond() {
-        if (!Prefs.getPet2On(this)) return false;
-        String id = Prefs.getPet2Model(this);
-        return id != null && id.length() > 0 && ModelStore.exists(this, id);
+    /** 这条额外宠物配置是否有效（模型存在） */
+    private boolean validExtra(Prefs.ExtraPet p) {
+        return p != null && p.model != null && p.model.length() > 0
+                && ModelStore.exists(this, p.model);
     }
 
-    /** 启动时：按设置建 1~2 只并加载 */
+    /** 当前的 units 和 Prefs 里配的宠物（主 + 额外）是否一致 */
+    private boolean unitsMatchPrefs() {
+        java.util.List<Prefs.ExtraPet> ex = Prefs.getExtraPets(this);
+        if (units.isEmpty()) return false;
+        String main = Prefs.getModel(this);
+        if (!main.equals(units.get(0).model)) return false;
+        int k = 1;
+        for (int i = 0; i < ex.size(); i++) {
+            Prefs.ExtraPet p = ex.get(i);
+            if (!validExtra(p)) continue;
+            if (k >= units.size()) return false;
+            Unit u = units.get(k);
+            if (u.slot != i + 1) return false;
+            if (!u.model.equals(p.model)) return false;
+            if (Math.abs(u.scaleMul - p.scale) > 0.001f) return false;
+            k++;
+        }
+        return k == units.size();
+    }
+
+    /** 启动时：主宠物 + 设置里配的额外宠物 */
     private void createUnits() {
         for (Unit u : units) u.removeWindow();
         units.clear();
-        units.add(new Unit(0));
-        if (wantSecond()) units.add(new Unit(1));
+        units.add(new Unit(0, Prefs.getModel(this), 1f));
+        java.util.List<Prefs.ExtraPet> ex = Prefs.getExtraPets(this);
+        for (int i = 0; i < ex.size(); i++) {
+            Prefs.ExtraPet p = ex.get(i);
+            if (!validExtra(p)) continue;
+            units.add(new Unit(i + 1, p.model, p.scale));
+        }
         for (Unit u : units) { u.build(); u.loadPage(); }
     }
 
     /** 设置变更后重建窗口（尽量保留各只原来的位置） */
     private void rebuildUnits() {
-        int[] xs = new int[2], ys = new int[2];
-        boolean[] has = new boolean[2];
-        for (Unit u : units) { xs[u.slot] = u.posX; ys[u.slot] = u.posY; has[u.slot] = true; }
+        int[] xs = new int[units.size()], ys = new int[units.size()];
+        int[] slots = new int[units.size()];
+        for (int i = 0; i < units.size(); i++) {
+            Unit u = units.get(i);
+            xs[i] = u.posX; ys[i] = u.posY; slots[i] = u.slot;
+        }
         for (Unit u : units) { u.stopWalkTick(); ui.removeCallbacks(u.flingTick); u.removeWindow(); }
         units.clear();
-        units.add(new Unit(0));
-        if (wantSecond()) units.add(new Unit(1));
+        units.add(new Unit(0, Prefs.getModel(this), 1f));
+        java.util.List<Prefs.ExtraPet> ex = Prefs.getExtraPets(this);
+        for (int i = 0; i < ex.size(); i++) {
+            Prefs.ExtraPet p = ex.get(i);
+            if (!validExtra(p)) continue;
+            units.add(new Unit(i + 1, p.model, p.scale));
+        }
         for (Unit u : units) {
             u.build();
-            if (has[u.slot]) {
-                u.posX = u.clampX(xs[u.slot]); u.posY = u.clampY(ys[u.slot]);
+            // 按 slot 把老位置找回来
+            int old = -1;
+            for (int i = 0; i < slots.length; i++) if (slots[i] == u.slot) { old = i; break; }
+            if (old >= 0) {
+                u.posX = u.clampX(xs[old]); u.posY = u.clampY(ys[old]);
                 u.moveTo(u.posX, u.posY);
             }
             u.loadPage();
@@ -569,6 +604,10 @@ public class PetService extends Service {
     private final class Unit {
 
         final int slot;
+        /** 这只宠物用的模型 id */
+        final String model;
+        /** 大小倍率（乘在整体大小上；主宠物固定 1，额外宠物各自可调） */
+        final float scaleMul;
 
         WebView webView;
         WindowManager.LayoutParams lp;
@@ -599,22 +638,25 @@ public class PetService extends Service {
         volatile java.io.File currentRoot;
         volatile int loadGen = 0;
 
-        Unit(int slot) { this.slot = slot; }
-
-        /** 这只宠物当前用的模型 id */
-        String modelId() {
-            return slot == 0 ? Prefs.getModel(PetService.this) : Prefs.getPet2Model(PetService.this);
+        Unit(int slot, String model, float scaleMul) {
+            this.slot = slot; this.model = model; this.scaleMul = scaleMul;
         }
 
         int savedPosX() {
-            return slot == 0 ? Prefs.getPosX(PetService.this) : Prefs.getPos2X(PetService.this);
+            if (slot == 0) return Prefs.getPosX(PetService.this);
+            java.util.List<Prefs.ExtraPet> l = Prefs.getExtraPets(PetService.this);
+            int i = slot - 1;
+            return (i >= 0 && i < l.size()) ? l.get(i).x : Integer.MIN_VALUE;
         }
         int savedPosY() {
-            return slot == 0 ? Prefs.getPosY(PetService.this) : Prefs.getPos2Y(PetService.this);
+            if (slot == 0) return Prefs.getPosY(PetService.this);
+            java.util.List<Prefs.ExtraPet> l = Prefs.getExtraPets(PetService.this);
+            int i = slot - 1;
+            return (i >= 0 && i < l.size()) ? l.get(i).y : Integer.MIN_VALUE;
         }
         void savePos() {
             if (slot == 0) Prefs.setPos(PetService.this, posX, posY);
-            else Prefs.setPos2(PetService.this, posX, posY);
+            else Prefs.setExtraPos(PetService.this, slot - 1, posX, posY);
         }
 
         /** 设置变更后重新适配 + 重载页面（保持原位置） */
@@ -840,8 +882,7 @@ private void removeWindow() {
     }
 
 private void applySize() {
-        float mul = (slot == 1) ? Prefs.getPet2Scale(PetService.this) : 1f;
-        scale = Prefs.getScale(PetService.this) * mul;
+        scale = Prefs.getScale(PetService.this) * scaleMul;
         int wDp = Prefs.getWinW(PetService.this);
         int hDp = Prefs.getWinH(PetService.this);
         // 窗口尺寸 = 基准尺寸 × 整体大小。模型填满窗口，
@@ -909,7 +950,7 @@ private void loadPage() {
         pageReady = false;
         state = STATE_IDLE;
         final int gen = ++loadGen;
-        final Model m = ModelStore.find(PetService.this, modelId());
+        final Model m = ModelStore.find(PetService.this, model);
         /*
          * 没有可用模型（内置已清空 + 用户还没导入）。
          *
@@ -988,7 +1029,7 @@ private boolean handleTouch(MotionEvent ev) {
                     } else if (wasDrag) {
                         float dens = getResources().getDisplayMetrics().density;
                         float speed = (float) Math.hypot(touchVx, touchVy) / dens;
-                        if (speed > FLING_MIN_SPEED) {
+                        if (Prefs.getPhysOn(PetService.this) && speed > FLING_MIN_SPEED) {
                             startFling(touchVx, touchVy);
                         } else {
                             savePos();
@@ -1020,24 +1061,46 @@ private final Runnable flingTick = new Runnable() {
             float dens = getResources().getDisplayMetrics().density;
             int maxX = Math.max(0, screenW() - winW);
             int maxY = Math.max(0, screenH() - winH);
+            boolean collide = Prefs.getPhysCollide(PetService.this);
 
             flingVy += FLING_GRAVITY * dens * dt;    // 重力
             float nx = posX + flingVx * dt;
             float ny = posY + flingVy * dt;
 
-            if (nx < 0) { nx = 0; flingVx = -flingVx * 0.55f; }
-            else if (nx > maxX) { nx = maxX; flingVx = -flingVx * 0.55f; }
+            if (nx < 0) { nx = 0; flingVx = collide ? -flingVx * 0.55f : 0; }
+            else if (nx > maxX) { nx = maxX; flingVx = collide ? -flingVx * 0.55f : 0; }
 
             boolean onFloor = false;
             if (ny > maxY) {
                 ny = maxY;
                 onFloor = true;
-                if (Math.abs(flingVy) > 130 * dens) flingVy = -flingVy * 0.45f;
-                else flingVy = 0;
-                flingVx *= 0.82f;                // 地面摩擦
+                if (collide) {
+                    if (Math.abs(flingVy) > 130 * dens) flingVy = -flingVy * 0.45f;
+                    else flingVy = 0;
+                    flingVx *= 0.82f;                // 地面摩擦
+                } else {
+                    flingVy = 0;
+                    flingVx = 0;                     // 无碰撞：落地就停
+                }
             } else if (ny < 0) {
                 ny = 0;
-                flingVy = -flingVy * 0.45f;
+                flingVy = collide ? -flingVy * 0.45f : 0;
+            }
+
+            // 和其它宠物的碰撞箱（= 窗口矩形）—— 物理碰撞开关打开才生效
+            if (collide) {
+                for (Unit o : units) {
+                    if (o == Unit.this) continue;
+                    if (nx < o.posX + o.winW && nx + winW > o.posX
+                            && ny < o.posY + o.winH && ny + winH > o.posY) {
+                        float dcx = (nx + winW / 2f) - (o.posX + o.winW / 2f);
+                        float dcy = (ny + winH / 2f) - (o.posY + o.winH / 2f);
+                        if (Math.abs(dcx) * winH > Math.abs(dcy) * winW) flingVx = -flingVx * 0.6f;
+                        else flingVy = -flingVy * 0.5f;
+                        nx = posX; ny = posY;    // 退回到碰撞前的位置，下一帧再弹开
+                        break;
+                    }
+                }
             }
 
             moveTo(Math.round(nx), Math.round(ny));

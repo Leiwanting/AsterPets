@@ -98,12 +98,20 @@
     <string name="dialog_reset">重置</string>
     <string name="toast_reset_done">设置已恢复默认</string>
     <string name="section_multi">多宠物</string>
-    <string name="toggle_pet2">第二只宠物</string>
-    <string name="hint_pet2">同时养两只：第二只有自己的模型、位置和大小。</string>
-    <string name="item_pet2_model">第二只的模型</string>
-    <string name="item_pet2_model_unset">未选择</string>
-    <string name="seek_pet2_scale">第二只大小</string>
-
+    <string name="hint_multi">主宠物 + 额外宠物，每只都有自己的模型、位置和大小。</string>
+    <string name="item_pet_manage">管理宠物</string>
+    <string name="item_pet_manage_sub">共 %1$d 只</string>
+    <string name="item_pet_add">+ 新增宠物</string>
+    <string name="item_pet_add_sub">再养一只</string>
+    <string name="pet_main">主宠物</string>
+    <string name="pet_menu_change_model">更换模型</string>
+    <string name="pet_menu_size">大小</string>
+    <string name="pet_menu_reset_pos">重置位置</string>
+    <string name="pet_menu_delete">删除</string>
+    <string name="toggle_phys">物理引擎（甩出）</string>
+    <string name="hint_phys">关掉后拖拽松手不会甩出去。</string>
+    <string name="toggle_phys_collide">物理碰撞</string>
+    <string name="hint_phys_collide">碰到屏幕边缘或其它宠物会反弹；关掉后直接停下。</string>
     <string name="section_power">省电</string>
     <string name="toggle_sleep_timer">定时自动隐藏</string>
     <string name="hint_sleep_timer">在选定的时间段内隐藏桌宠，避免夜间打扰。</string>

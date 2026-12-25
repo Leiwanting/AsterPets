@@ -343,42 +343,43 @@ private void buildSettings() {
                 if (PetService.isRunning()) sendService(PetService.ACTION_RELOAD);
             }
         });
+        addToggle(getString(R.string.toggle_phys), Prefs.getPhysOn(this), new CompoundButton.OnCheckedChangeListener() {
+            @Override public void onCheckedChanged(CompoundButton b, boolean v) {
+                Prefs.setPhysOn(SettingsActivity.this, v);
+            }
+        });
+        TextView physHint = text(getString(R.string.hint_phys), 11, Theme.muted(this), false);
+        physHint.setPadding(dp(4), 0, dp(4), dp(6));
+        content.addView(physHint);
+
+        addToggle(getString(R.string.toggle_phys_collide), Prefs.getPhysCollide(this), new CompoundButton.OnCheckedChangeListener() {
+            @Override public void onCheckedChanged(CompoundButton b, boolean v) {
+                Prefs.setPhysCollide(SettingsActivity.this, v);
+            }
+        });
+        TextView physCollideHint = text(getString(R.string.hint_phys_collide), 11, Theme.muted(this), false);
+        physCollideHint.setPadding(dp(4), 0, dp(4), dp(6));
+        content.addView(physCollideHint);
 
         // ---------------------------------------------------------- 多宠物
         content.addView(drawerDivider());
         content.addView(sectionLabel(getString(R.string.section_multi)));
 
-        addToggle(getString(R.string.toggle_pet2), Prefs.getPet2On(this), new CompoundButton.OnCheckedChangeListener() {
-            @Override public void onCheckedChanged(CompoundButton b, boolean v) {
-                Prefs.setPet2On(SettingsActivity.this, v);
-                if (v && Prefs.getPet2Model(SettingsActivity.this).length() == 0) {
-                    pickPet2Model();      // 第一次开：直接让用户挑模型
-                } else {
-                    buildSettings();
-                    if (PetService.isRunning()) sendService(PetService.ACTION_RELOAD);
-                }
-            }
-        });
-        TextView pet2Hint = text(getString(R.string.hint_pet2), 11, Theme.muted(this), false);
-        pet2Hint.setPadding(dp(4), 0, dp(4), dp(6));
-        content.addView(pet2Hint);
+        TextView petHint = text(getString(R.string.hint_multi), 11, Theme.muted(this), false);
+        petHint.setPadding(dp(4), 0, dp(4), dp(6));
+        content.addView(petHint);
 
-        if (Prefs.getPet2On(this)) {
-            content.addView(drawerItem(getString(R.string.item_pet2_model), pet2ModelName(),
-                    new View.OnClickListener() {
-                @Override public void onClick(View v) { pickPet2Model(); }
-            }));
-            addSeekRow(getString(R.string.seek_pet2_scale), "%", 210,
-                    Math.round((Prefs.getPet2Scale(this) - 0.4f) * 100), 1f, 40f,
-                    new SeekBar.OnSeekBarChangeListener() {
-                @Override public void onProgressChanged(SeekBar sb, int p, boolean fromUser) { }
-                @Override public void onStartTrackingTouch(SeekBar sb) { }
-                @Override public void onStopTrackingTouch(SeekBar sb) {
-                    Prefs.setPet2Scale(SettingsActivity.this, 0.4f + sb.getProgress() / 100f);
-                    if (PetService.isRunning()) sendService(PetService.ACTION_RELOAD);
-                }
-            });
-        }
+        content.addView(drawerItem(getString(R.string.item_pet_manage),
+                getString(R.string.item_pet_manage_sub, 1 + Prefs.getExtraPets(this).size()),
+                new View.OnClickListener() {
+            @Override public void onClick(View v) { showPetManage(); }
+        }));
+
+        content.addView(drawerItem(getString(R.string.item_pet_add),
+                getString(R.string.item_pet_add_sub),
+                new View.OnClickListener() {
+            @Override public void onClick(View v) { addExtraPet(); }
+        }));
 
         // ---------------------------------------------------------- 省电
         content.addView(drawerDivider());
@@ -598,24 +599,87 @@ private void pickSceneModel(final boolean day) {
                 .show();
     }
 
-private void pickPet2Model() {
+    // ------------------------------------------------------------ 多宠物管理
+
+    private void showPetManage() {
+        java.util.List<Prefs.ExtraPet> ex = Prefs.getExtraPets(this);
+        final String[] names = new String[1 + ex.size()];
+        Model mm = ModelStore.find(this, Prefs.getModel(this));
+        names[0] = getString(R.string.pet_main) + " · "
+                + (mm == null ? Prefs.getModel(this) : mm.displayName(this) + " " + mm.displaySkin(this));
+        for (int i = 0; i < ex.size(); i++) {
+            Prefs.ExtraPet p = ex.get(i);
+            Model m = ModelStore.find(this, p.model);
+            String nm = m == null ? p.model : m.displayName(this) + " " + m.displaySkin(this);
+            names[1 + i] = nm + " · " + Math.round(p.scale * 100) + "%";
+        }
+        new AlertDialog.Builder(this)
+                .setTitle(R.string.item_pet_manage)
+                .setItems(names, new DialogInterface.OnClickListener() {
+                    @Override public void onClick(DialogInterface d, int which) {
+                        showPetMenu(which - 1);   // -1 = 主宠物
+                    }
+                })
+                .setNegativeButton(R.string.dialog_close, null)
+                .show();
+    }
+
+    /** 某只宠物的管理菜单（idx = -1 主宠物；>=0 额外宠物下标） */
+    private void showPetMenu(final int idx) {
+        final boolean main = idx < 0;
+        java.util.ArrayList<String> opts = new java.util.ArrayList<String>();
+        if (!main) opts.add(getString(R.string.pet_menu_change_model));
+        if (!main) opts.add(getString(R.string.pet_menu_size));
+        opts.add(getString(R.string.pet_menu_reset_pos));
+        if (!main) opts.add(getString(R.string.pet_menu_delete));
+        final String[] arr = opts.toArray(new String[0]);
+
+        new AlertDialog.Builder(this)
+                .setTitle(main ? R.string.pet_main : R.string.section_multi)
+                .setItems(arr, new DialogInterface.OnClickListener() {
+                    @Override public void onClick(DialogInterface d, int which) {
+                        String act = arr[which];
+                        if (act.equals(getString(R.string.pet_menu_change_model))) {
+                            pickExtraModel(idx);
+                        } else if (act.equals(getString(R.string.pet_menu_size))) {
+                            editExtraScale(idx);
+                        } else if (act.equals(getString(R.string.pet_menu_reset_pos))) {
+                            if (main) Prefs.resetPos(SettingsActivity.this);
+                            else Prefs.resetExtraPos(SettingsActivity.this, idx);
+                            if (PetService.isRunning()) sendService(PetService.ACTION_RELOAD);
+                            Toast.makeText(SettingsActivity.this, R.string.toast_pos_reset, Toast.LENGTH_SHORT).show();
+                        } else if (act.equals(getString(R.string.pet_menu_delete))) {
+                            java.util.List<Prefs.ExtraPet> ex = Prefs.getExtraPets(SettingsActivity.this);
+                            if (idx >= 0 && idx < ex.size()) {
+                                ex.remove(idx);
+                                Prefs.setExtraPets(SettingsActivity.this, ex);
+                                buildSettings();
+                                if (PetService.isRunning()) sendService(PetService.ACTION_RELOAD);
+                            }
+                        }
+                    }
+                })
+                .setNegativeButton(R.string.dialog_cancel, null)
+                .show();
+    }
+
+    private void addExtraPet() {
         final java.util.List<Model> all = ModelStore.all(this);
-        final int n = all.size();
-        final String[] names = new String[n];
-        for (int i = 0; i < n; i++) {
+        final String[] names = new String[all.size()];
+        for (int i = 0; i < all.size(); i++) {
             Model m = all.get(i);
             names[i] = m.displayName(this) + " · " + m.displaySkin(this);
         }
-        String cur = Prefs.getPet2Model(this);
-        int checked = -1;
-        for (int i = 0; i < n; i++) if (all.get(i).id.equals(cur)) checked = i;
-
         new AlertDialog.Builder(this)
-                .setTitle(R.string.item_pet2_model)
-                .setSingleChoiceItems(names, checked, new DialogInterface.OnClickListener() {
+                .setTitle(R.string.item_pet_add)
+                .setItems(names, new DialogInterface.OnClickListener() {
                     @Override public void onClick(DialogInterface d, int which) {
-                        Prefs.setPet2Model(SettingsActivity.this, all.get(which).id);
-                        d.dismiss();
+                        java.util.List<Prefs.ExtraPet> ex = Prefs.getExtraPets(SettingsActivity.this);
+                        Prefs.ExtraPet p = new Prefs.ExtraPet();
+                        p.model = all.get(which).id;
+                        p.scale = 1f;
+                        ex.add(p);
+                        Prefs.setExtraPets(SettingsActivity.this, ex);
                         buildSettings();
                         if (PetService.isRunning()) sendService(PetService.ACTION_RELOAD);
                     }
@@ -624,12 +688,56 @@ private void pickPet2Model() {
                 .show();
     }
 
-    private String pet2ModelName() {
-        String id = Prefs.getPet2Model(this);
-        if (id == null || id.length() == 0) return getString(R.string.item_pet2_model_unset);
-        Model m = ModelStore.find(this, id);
-        if (m == null) return getString(R.string.item_pet2_model_unset);
-        return m.displayName(this) + " · " + m.displaySkin(this);
+    private void pickExtraModel(final int idx) {
+        final java.util.List<Model> all = ModelStore.all(this);
+        final String[] names = new String[all.size()];
+        for (int i = 0; i < all.size(); i++) {
+            Model m = all.get(i);
+            names[i] = m.displayName(this) + " · " + m.displaySkin(this);
+        }
+        new AlertDialog.Builder(this)
+                .setTitle(R.string.pet_menu_change_model)
+                .setItems(names, new DialogInterface.OnClickListener() {
+                    @Override public void onClick(DialogInterface d, int which) {
+                        java.util.List<Prefs.ExtraPet> ex = Prefs.getExtraPets(SettingsActivity.this);
+                        if (idx >= 0 && idx < ex.size()) {
+                            ex.get(idx).model = all.get(which).id;
+                            Prefs.setExtraPets(SettingsActivity.this, ex);
+                            buildSettings();
+                            if (PetService.isRunning()) sendService(PetService.ACTION_RELOAD);
+                        }
+                    }
+                })
+                .setNegativeButton(R.string.dialog_cancel, null)
+                .show();
+    }
+
+    private void editExtraScale(final int idx) {
+        java.util.List<Prefs.ExtraPet> ex = Prefs.getExtraPets(this);
+        if (idx < 0 || idx >= ex.size()) return;
+        final EditText et = new EditText(this);
+        et.setInputType(android.text.InputType.TYPE_CLASS_NUMBER);
+        et.setText(String.valueOf(Math.round(ex.get(idx).scale * 100)));
+        new AlertDialog.Builder(this)
+                .setTitle(R.string.pet_menu_size)
+                .setView(et)
+                .setPositiveButton(R.string.dialog_ok, new DialogInterface.OnClickListener() {
+                    @Override public void onClick(DialogInterface d, int w) {
+                        int v;
+                        try { v = Integer.parseInt(et.getText().toString().trim()); }
+                        catch (Throwable t) { return; }
+                        v = Math.max(40, Math.min(250, v));
+                        java.util.List<Prefs.ExtraPet> l = Prefs.getExtraPets(SettingsActivity.this);
+                        if (idx >= 0 && idx < l.size()) {
+                            l.get(idx).scale = v / 100f;
+                            Prefs.setExtraPets(SettingsActivity.this, l);
+                            buildSettings();
+                            if (PetService.isRunning()) sendService(PetService.ACTION_RELOAD);
+                        }
+                    }
+                })
+                .setNegativeButton(R.string.dialog_cancel, null)
+                .show();
     }
 
     private void pickSceneTime(final boolean isStart) {
