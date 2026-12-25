@@ -69,7 +69,7 @@ public final class Prefs {
      * 不同 ROM 的手势导航条高度差别很大（华为 24dp、小米 20dp、三星 16dp），
      * 写死 12% 在某些机器上仍会被盖住一点。做成可调，用户自己拖到合适。
      */
-    public static float getPadBottom(Context c) { return clamp(sp(c).getFloat("pad_bottom", 0.04f), 0f, 0.35f); }
+    public static float getPadBottom(Context c) { return clamp(sp(c).getFloat("pad_bottom", 0f), 0f, 0.35f); }
     public static void setPadBottom(Context c, float v) { sp(c).edit().putFloat("pad_bottom", clamp(v, 0f, 0.35f)).apply(); }
 
     /**
