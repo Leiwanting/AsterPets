@@ -8,6 +8,21 @@
 
 ---
 
+## [1.6.2] - 2026-12-25
+
+### 修复
+
+- **「本地文件」导入压缩包必失败**（ENOENT）：
+  `ModelImporter.importArchive()` 是异步的（自己开线程），
+  但 `importFromUri()` 的 finally 立刻把 cache 里的临时副本删了 → 那边读的时候 404。
+  现在交出去后由 `importArchive` 的 finally 负责删。
+
+### 版本号
+
+`versionCode` 10601 → 10602。
+
+---
+
 ## [1.6.1] - 2026-12-25
 
 ### 调整

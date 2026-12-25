@@ -229,6 +229,8 @@ public final class ModelImporter {
                     cb.onDone(false, ctx.getString(R.string.import_fail_detail, String.valueOf(t.getMessage())), added);
                 } finally {
                     if (work != null) ModelStore.deleteTree(work);
+                    // 从「本地文件」导入时传进来的是 cache 里的临时副本，用完删掉
+                    try { if (archive != null && archive.exists()) archive.delete(); } catch (Throwable t) { }
                 }
             }
         }).start();

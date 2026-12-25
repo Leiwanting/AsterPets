@@ -2168,6 +2168,7 @@ public class MainActivity extends Activity {
 
         new Thread(new Runnable() { @Override public void run() {
             File tmp = null;
+            boolean handed = false;   // 交给 importArchive 之后，临时文件由它删（它是异步的）
             try {
                 String name = "picked.zip";
                 try {
@@ -2233,6 +2234,7 @@ public class MainActivity extends Activity {
                         }});
                     }
                 });
+                handed = true;
             } catch (Throwable t) {
                 importRunning = false;
                 ui.post(new Runnable() { @Override public void run() {
@@ -2243,14 +2245,16 @@ public class MainActivity extends Activity {
                 }});
             } finally {
                 /*
-                 * 必须删掉临时副本。
+                 * 临时副本要删 —— 但只能在「没交出去」的时候删。
                  *
-                 * 这里曾经是 `if (tmp != null) { }` —— 空语句，等于什么都不做。
-                 * 每导入一次就在 cache/ 留一份完整压缩包副本，导几次大包就是几百 MB。
-                 * ModelImporter.importArchive() 是同步读完才回调 onDone 的，
-                 * 走到 finally 时文件已经不再被占用，可以直接删。
+                 * ModelImporter.importArchive() 是异步的（自己开线程解压），
+                 * 这里如果立刻删，那边读的时候就 ENOENT 了（v1.6.1 的 bug）。
+                 * 交出去后由 importArchive 的 finally 负责删。
+                 *
+                 * 这里曾经是 `if (tmp != null) { }` —— 空语句，等于什么都不做，
+                 * 每导入一次就在 cache/ 留一份完整压缩包副本。
                  */
-                if (tmp != null) { try { tmp.delete(); } catch (Throwable t) { } }
+                if (tmp != null && !handed) { try { tmp.delete(); } catch (Throwable t) { } }
             }
         }}).start();
     }
