@@ -44,6 +44,8 @@ public class PreviewService extends Service {
 
     private final Handler ui = new Handler(Looper.getMainLooper());
     private WebView webView;
+    /** 当前 WebView 使用的页面目录（buildToFile 已 pin，销毁时 unpin） */
+    private File webViewDir;
     private WindowManager wm;
 
     private final List<String> queue = new ArrayList<String>();
@@ -217,6 +219,7 @@ public class PreviewService extends Service {
         ui.post(new Runnable() { @Override public void run() {
             try {
                 cleanup();
+                webViewDir = page.getParentFile();
                 webView = new WebView(new android.view.ContextThemeWrapper(PreviewService.this,
                         android.R.style.Theme_DeviceDefault_NoActionBar));
                 webView.setBackgroundColor(0x00000000);
@@ -392,5 +395,6 @@ public class PreviewService extends Service {
             try { webView.destroy(); } catch (Throwable t) { }
             webView = null;
         }
+        if (webViewDir != null) { PetHtml.unpin(webViewDir); webViewDir = null; }
     }
 }

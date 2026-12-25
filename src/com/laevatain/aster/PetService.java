@@ -742,6 +742,11 @@ private void build() {
             @Override public void run() {
                 try { if (webView != null) webView.setBackgroundColor(Color.TRANSPARENT); } catch (Throwable t) { }
             }
+        }, new Runnable() {
+            @Override public void run() {
+                // 服务目录里找不到页面（被清掉/被误删）→ 重建
+                recoverPage();
+            }
         }));
         webView.setWebChromeClient(new WebChromeClient() {
             @Override public boolean onConsoleMessage(android.webkit.ConsoleMessage m) {
@@ -879,6 +884,8 @@ private void removeWindow() {
             try { webView.destroy(); } catch (Throwable t) { }
             webView = null;
         }
+        // 这只宠物不再使用当前页面目录，取消保护（让 cleanupOldRuns 能回收旧目录）
+        if (currentRoot != null) { PetHtml.unpin(currentRoot); currentRoot = null; }
     }
 
 private void applySize() {
@@ -964,17 +971,45 @@ private void loadPage() {
         }
         new Thread(new Runnable() { @Override public void run() {
             final java.io.File page = PetHtml.buildToFile(PetService.this, m, false);
+            final java.io.File dir = page == null ? null : page.getParentFile();
             ui.post(new Runnable() { @Override public void run() {
-                if (webView == null) return;
-                if (gen != loadGen) return;      // 期间又切了模型，丢弃这次结果
+                if (webView == null) { if (dir != null) PetHtml.unpin(dir); return; }
+                if (gen != loadGen) { if (dir != null) PetHtml.unpin(dir); return; }   // 期间又切了模型，丢弃这次结果
                 if (page == null) { ToastUtil.show(PetService.this, getString(R.string.err_model_read)); return; }
+                /*
+                 * 防御：极短时间内目录被清掉（系统清缓存 / 极端并发）→ 重新构建。
+                 * 绝不能让 WebView 去请求一个不存在的 pet.html（会拿到 assets 里的模板）。
+                 */
+                if (!new java.io.File(dir, "pet.html").isFile()) {
+                    PetHtml.unpin(dir);
+                    LogCat.log(PetService.this, "PET", "page vanished after build, retry slot=" + slot);
+                    loadPage();
+                    return;
+                }
                 // 页面目录 = 本次构建目录；资源通过 PetWebClient 以 https 同源提供
-                currentRoot = page.getParentFile();
-                PetHtml.setActiveDir(currentRoot);   // 告诉清理逻辑别删这个目录
+                java.io.File oldRoot = currentRoot;
+                currentRoot = dir;
+                // 旧目录没人用了，取消保护；新目录在 buildToFile 里已经 pin 过
+                if (oldRoot != null && !oldRoot.equals(dir)) PetHtml.unpin(oldRoot);
                 LogCat.log(PetService.this, "PET", "load " + m.id + " kind=" + m.kind + " dir=" + currentRoot.getName());
                 webView.loadUrl(PetWebClient.HOST + "pet.html");
             }});
         }}).start();
+    }
+
+    private long lastRecoverAt = 0;
+
+    /**
+     * 页面目录被清掉（系统清缓存、被误删）时，WebView 再请求 pet.html 会扑空。
+     * 由 PetWebClient 回调到这里：带节流地重建页面，而不是加载模板/白屏。
+     */
+    void recoverPage() {
+        if (webView == null) return;
+        long now = System.currentTimeMillis();
+        if (now - lastRecoverAt < 2000) return;
+        lastRecoverAt = now;
+        LogCat.log(PetService.this, "PET", "page missing, rebuild slot=" + slot + " model=" + model);
+        loadPage();
     }
 
 private boolean handleTouch(MotionEvent ev) {

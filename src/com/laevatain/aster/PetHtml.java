@@ -27,11 +27,31 @@ public final class PetHtml {
      * 这样同源、不受 file:// 跨目录限制，Live2D 的纹理也不会被 CORS 拦掉。
      */
     public static File buildToFile(Context ctx, Model m, boolean capture) {
+        File dir = null;
+        boolean ok = false;
         try {
             File base = new File(ctx.getCacheDir(), "petrun");
             if (!base.exists()) base.mkdirs();
-            File dir = new File(base, String.valueOf(System.currentTimeMillis()));
+            /*
+             * 目录名必须唯一。
+             *
+             * 以前只用 System.currentTimeMillis()：多只宠物同时 loadPage 时，
+             * 两个构建线程极易落在同一毫秒里 → 共用同一个目录，互相覆盖 pet.html / 纹理，
+             * 表现是两只宠物显示同一个模型。加个自增序号彻底避免。
+             */
+            dir = new File(base, System.currentTimeMillis() + "-" + SEQ.incrementAndGet());
             dir.mkdirs();
+            /*
+             * 建完立刻「钉住」这个目录。
+             *
+             * 以前只保护一个全局 activeDir，而多宠物每只都有自己的目录：
+             * 只要同时有 4 个构建（多只宠物 + 预览），cleanupOldRuns 就会把
+             * 某只宠物刚建好、还没 loadUrl 的目录删掉 → 它的 WebView 请求
+             * pet.html 落空 → 回退到 assets 里的**模板** → 满屏
+             * 「__SPINE_JS__ is not defined」。
+             * 改为按目录引用计数保护，所有正在使用的目录都不会被删。
+             */
+            pin(dir);
             cleanupOldRuns(base, dir);
 
             String spine = readAssetText(ctx, "spine-webgl.js");
@@ -87,18 +107,53 @@ public final class PetHtml {
                     .replace("__CFG__", cfg.toString());
             File out = new File(dir, "pet.html");
             writeText(out, html);
+            ok = true;
             return out;
         } catch (Throwable t) {
             Log.e(TAG, "buildToFile failed", t);
             return null;
+        } finally {
+            // 建好了就把目录交给调用方保管（loadPage / PreviewService 负责 unpin）；
+            // 中途失败的目录没人会用，立刻取消保护，等后续清理回收。
+            if (!ok && dir != null) unpin(dir);
         }
     }
 
-    /** 只保留最近两次构建（当前 + 上一次，给正在退出的旧页面留点时间） */
-    /** 当前正在被 WebView 使用的目录，绝不能被清理掉 */
-    private static volatile File activeDir;
+    /** 每次构建的序号，保证同一毫秒内多次构建也不会撞目录名 */
+    private static final java.util.concurrent.atomic.AtomicInteger SEQ =
+            new java.util.concurrent.atomic.AtomicInteger();
 
-    public static void setActiveDir(File d) { activeDir = d; }
+    /**
+     * 正在被 WebView 使用的构建目录（引用计数）。
+     *
+     * 以前是单个 activeDir：多宠物时每只宠物都有自己的目录，只保护一个根本不够，
+     * 其它宠物的目录会被 cleanupOldRuns 删掉。改成集合 + 计数后，
+     * 所有活着的宠物（以及正在生成的预览/截图）目录都不会被清理。
+     */
+    private static final java.util.HashMap<String, Integer> PINS = new java.util.HashMap<String, Integer>();
+
+    public static void pin(File d) {
+        if (d == null) return;
+        synchronized (PINS) {
+            String k = d.getAbsolutePath();
+            Integer n = PINS.get(k);
+            PINS.put(k, n == null ? 1 : n + 1);
+        }
+    }
+
+    public static void unpin(File d) {
+        if (d == null) return;
+        synchronized (PINS) {
+            String k = d.getAbsolutePath();
+            Integer n = PINS.get(k);
+            if (n == null) return;
+            if (n <= 1) PINS.remove(k); else PINS.put(k, n - 1);
+        }
+    }
+
+    private static boolean isPinned(File d) {
+        synchronized (PINS) { return PINS.containsKey(d.getAbsolutePath()); }
+    }
 
     private static void cleanupOldRuns(File base, File keep) {
         File[] kids = base.listFiles();
@@ -106,21 +161,21 @@ public final class PetHtml {
         java.util.Arrays.sort(kids, new java.util.Comparator<File>() {
             @Override public int compare(File a, File b) { return Long.compare(b.lastModified(), a.lastModified()); }
         });
-        File act = activeDir;
         for (int i = 0; i < kids.length; i++) {
             if (kids[i].equals(keep)) continue;
             /**
-             * 保留最近 3 个 + 当前活跃目录。
-             * 之前只判断 keep，快速切模型时可能把正在渲染的目录删掉，
-             * 导致纹理 404、模型白屏。
+             * 保留最近 3 个 + 所有被 pin 的目录（正在显示的宠物、预览）。
+             * 之前只判断 keep + 单个 activeDir，快速切模型或多宠物时
+             * 会把还在用的目录删掉，导致纹理 404 / 模型白屏 / 页面回退成模板。
              */
-            if (act != null && kids[i].equals(act)) continue;
+            if (isPinned(kids[i])) continue;
             if (i >= 3) ModelStore.deleteTree(kids[i]);
         }
     }
 
     /** 清理全部构建目录（服务销毁时调用） */
     public static void cleanupAll(Context ctx) {
+        synchronized (PINS) { PINS.clear(); }
         ModelStore.deleteTree(new File(ctx.getCacheDir(), "petrun"));
     }
 

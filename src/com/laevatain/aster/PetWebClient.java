@@ -30,16 +30,23 @@ public class PetWebClient extends WebViewClient {
 
     private final RootProvider rootProvider;
     private final Runnable onPageFinished;
+    /** 页面目录里找不到 pet.html 时回调（用于让服务重建页面） */
+    private final Runnable onPageMissing;
 
     public PetWebClient(RootProvider rootProvider, Runnable onPageFinished) {
+        this(rootProvider, onPageFinished, null);
+    }
+
+    public PetWebClient(RootProvider rootProvider, Runnable onPageFinished, Runnable onPageMissing) {
         this.rootProvider = rootProvider;
         this.onPageFinished = onPageFinished;
+        this.onPageMissing = onPageMissing;
     }
 
     public PetWebClient(final File fixedRoot, Runnable onPageFinished) {
         this(new RootProvider() {
             @Override public File get() { return fixedRoot; }
-        }, onPageFinished);
+        }, onPageFinished, null);
     }
 
     @Override public WebResourceResponse shouldInterceptRequest(WebView view, String url) {
@@ -66,16 +73,33 @@ public class PetWebClient extends WebViewClient {
             }
             String mime = mimeOf(path);
             InputStream in = null;
+            boolean isPage = "pet.html".equals(path);
             if (f.exists() && f.isFile()) {
                 in = new FileInputStream(f);
-            } else {
-                // 页面目录里没有 -> 回退到 APK assets（face 追踪资源放在那里）
-                in = openAsset(view.getContext(), path);
-                if (in == null) {
-                    LogCat.log(view.getContext(), "HTTP", "404 " + path);
-                    return new WebResourceResponse("text/plain", "utf-8", 404, "Not Found",
-                            emptyHeaders(), new ByteArrayInputStream(new byte[0]));
+            } else if (isPage) {
+                /*
+                 * 找不到生成的 pet.html —— 绝对不能回退到 assets/pet.html。
+                 *
+                 * assets 里那份是**未替换占位符的模板**（__SPINE_JS__ / __CFG__ ...），
+                 * 谁把它当页面加载，就是满屏 ReferenceError 且什么都不显示。
+                 * 以前目录被并发清理 / 系统清缓存时就会走到这条回退路径。
+                 *
+                 * 现在：通知服务重建页面，并先返回一张空白页顶住。
+                 */
+                LogCat.log(view.getContext(), "HTTP", "missing page: " + path);
+                if (onPageMissing != null) {
+                    try { view.post(onPageMissing); } catch (Throwable t) { }
                 }
+                return new WebResourceResponse(mime, "utf-8", 200, "OK", noStoreHeaders(),
+                        new ByteArrayInputStream(BLANK_PAGE.getBytes("UTF-8")));
+            } else if (path.startsWith("face/")) {
+                // 只有人脸追踪资源（face/*）在 APK assets 里，其它资源一律以构建目录为准
+                in = openAsset(view.getContext(), path);
+            }
+            if (in == null) {
+                LogCat.log(view.getContext(), "HTTP", "404 " + path);
+                return new WebResourceResponse("text/plain", "utf-8", 404, "Not Found",
+                        emptyHeaders(), new ByteArrayInputStream(new byte[0]));
             }
             Map<String, String> headers = new HashMap<String, String>();
             headers.put("Cache-Control", "no-store");
@@ -125,6 +149,19 @@ public class PetWebClient extends WebViewClient {
         } catch (Throwable t) {
             return null;
         }
+    }
+
+    /** 页面丢了时先顶上的空白页（透明、不报错），等服务重建后重新加载 */
+    private static final String BLANK_PAGE =
+            "<!doctype html><html><head><meta charset=\"utf-8\">"
+            + "<style>html,body{margin:0;padding:0;background:transparent;overflow:hidden}</style>"
+            + "</head><body></body></html>";
+
+    private static Map<String, String> noStoreHeaders() {
+        Map<String, String> h = new HashMap<String, String>();
+        h.put("Cache-Control", "no-store");
+        h.put("Access-Control-Allow-Origin", "*");
+        return h;
     }
 
     private static Map<String, String> emptyHeaders() {
