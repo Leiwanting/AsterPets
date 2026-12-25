@@ -270,6 +270,34 @@ public final class Prefs {
     }
     public static void resetPos(Context c) { sp(c).edit().remove("pos_x").remove("pos_y").apply(); }
 
+    // ------------------------------------------------------------ 多宠物（第二只）
+
+    /** 第二只宠物开关 */
+    public static boolean getPet2On(Context c) { return sp(c).getBoolean("pet2_on", false); }
+    public static void setPet2On(Context c, boolean v) { sp(c).edit().putBoolean("pet2_on", v).apply(); }
+
+    /** 第二只宠物用的模型 id，空串 = 未设置 */
+    public static String getPet2Model(Context c) { return sp(c).getString("pet2_model", ""); }
+    public static void setPet2Model(Context c, String v) {
+        sp(c).edit().putString("pet2_model", v == null ? "" : v).apply();
+    }
+
+    /** 第二只的大小倍率（乘在整体大小上），0.4 ~ 2.5 */
+    public static float getPet2Scale(Context c) {
+        return clamp(sp(c).getFloat("pet2_scale", 1.0f), 0.4f, 2.5f);
+    }
+    public static void setPet2Scale(Context c, float v) {
+        sp(c).edit().putFloat("pet2_scale", clamp(v, 0.4f, 2.5f)).apply();
+    }
+
+    /** 第二只的位置 */
+    public static int getPos2X(Context c) { return sp(c).getInt("pos2_x", Integer.MIN_VALUE); }
+    public static int getPos2Y(Context c) { return sp(c).getInt("pos2_y", Integer.MIN_VALUE); }
+    public static void setPos2(Context c, int x, int y) {
+        sp(c).edit().putInt("pos2_x", x).putInt("pos2_y", y).apply();
+    }
+    public static void resetPos2(Context c) { sp(c).edit().remove("pos2_x").remove("pos2_y").apply(); }
+
     private static float clamp(float v, float lo, float hi) {
         if (Float.isNaN(v)) return lo;
         return Math.max(lo, Math.min(hi, v));

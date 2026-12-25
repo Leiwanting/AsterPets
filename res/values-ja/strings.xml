@@ -97,6 +97,12 @@
     <string name="dialog_reset_all_msg">表示・タッチ・アクションの設定が初期値に戻ります。インポートしたモデルは影響を受けません。</string>
     <string name="dialog_reset">リセット</string>
     <string name="toast_reset_done">設定を初期値に戻しました</string>
+    <string name="section_multi">マルチペット</string>
+    <string name="toggle_pet2">2 匹目のペット</string>
+    <string name="hint_pet2">同時に 2 匹：2 匹目は専用のモデル・位置・サイズを持ちます。</string>
+    <string name="item_pet2_model">2 匹目のモデル</string>
+    <string name="item_pet2_model_unset">未選択</string>
+    <string name="seek_pet2_scale">2 匹目のサイズ</string>
 
     <string name="section_power">省電力</string>
     <string name="toggle_sleep_timer">時間帯で自動的に隠す</string>

@@ -344,6 +344,42 @@ private void buildSettings() {
             }
         });
 
+        // ---------------------------------------------------------- 多宠物
+        content.addView(drawerDivider());
+        content.addView(sectionLabel(getString(R.string.section_multi)));
+
+        addToggle(getString(R.string.toggle_pet2), Prefs.getPet2On(this), new CompoundButton.OnCheckedChangeListener() {
+            @Override public void onCheckedChanged(CompoundButton b, boolean v) {
+                Prefs.setPet2On(SettingsActivity.this, v);
+                if (v && Prefs.getPet2Model(SettingsActivity.this).length() == 0) {
+                    pickPet2Model();      // 第一次开：直接让用户挑模型
+                } else {
+                    buildSettings();
+                    if (PetService.isRunning()) sendService(PetService.ACTION_RELOAD);
+                }
+            }
+        });
+        TextView pet2Hint = text(getString(R.string.hint_pet2), 11, Theme.muted(this), false);
+        pet2Hint.setPadding(dp(4), 0, dp(4), dp(6));
+        content.addView(pet2Hint);
+
+        if (Prefs.getPet2On(this)) {
+            content.addView(drawerItem(getString(R.string.item_pet2_model), pet2ModelName(),
+                    new View.OnClickListener() {
+                @Override public void onClick(View v) { pickPet2Model(); }
+            }));
+            addSeekRow(getString(R.string.seek_pet2_scale), "%", 210,
+                    Math.round((Prefs.getPet2Scale(this) - 0.4f) * 100), 1f, 40f,
+                    new SeekBar.OnSeekBarChangeListener() {
+                @Override public void onProgressChanged(SeekBar sb, int p, boolean fromUser) { }
+                @Override public void onStartTrackingTouch(SeekBar sb) { }
+                @Override public void onStopTrackingTouch(SeekBar sb) {
+                    Prefs.setPet2Scale(SettingsActivity.this, 0.4f + sb.getProgress() / 100f);
+                    if (PetService.isRunning()) sendService(PetService.ACTION_RELOAD);
+                }
+            });
+        }
+
         // ---------------------------------------------------------- 省电
         content.addView(drawerDivider());
         content.addView(sectionLabel(getString(R.string.section_power)));
@@ -562,7 +598,41 @@ private void pickSceneModel(final boolean day) {
                 .show();
     }
 
-private void pickSceneTime(final boolean isStart) {
+private void pickPet2Model() {
+        final java.util.List<Model> all = ModelStore.all(this);
+        final int n = all.size();
+        final String[] names = new String[n];
+        for (int i = 0; i < n; i++) {
+            Model m = all.get(i);
+            names[i] = m.displayName(this) + " · " + m.displaySkin(this);
+        }
+        String cur = Prefs.getPet2Model(this);
+        int checked = -1;
+        for (int i = 0; i < n; i++) if (all.get(i).id.equals(cur)) checked = i;
+
+        new AlertDialog.Builder(this)
+                .setTitle(R.string.item_pet2_model)
+                .setSingleChoiceItems(names, checked, new DialogInterface.OnClickListener() {
+                    @Override public void onClick(DialogInterface d, int which) {
+                        Prefs.setPet2Model(SettingsActivity.this, all.get(which).id);
+                        d.dismiss();
+                        buildSettings();
+                        if (PetService.isRunning()) sendService(PetService.ACTION_RELOAD);
+                    }
+                })
+                .setNegativeButton(R.string.dialog_cancel, null)
+                .show();
+    }
+
+    private String pet2ModelName() {
+        String id = Prefs.getPet2Model(this);
+        if (id == null || id.length() == 0) return getString(R.string.item_pet2_model_unset);
+        Model m = ModelStore.find(this, id);
+        if (m == null) return getString(R.string.item_pet2_model_unset);
+        return m.displayName(this) + " · " + m.displaySkin(this);
+    }
+
+    private void pickSceneTime(final boolean isStart) {
         int cur = isStart ? Prefs.getSceneNightStart(this) : Prefs.getSceneNightEnd(this);
         android.widget.TimePicker tp = new android.widget.TimePicker(this);
         tp.setIs24HourView(Boolean.TRUE);

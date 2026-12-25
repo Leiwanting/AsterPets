@@ -28,22 +28,18 @@ import android.webkit.WebView;
 import org.json.JSONObject;
 
 import java.util.ArrayList;
+import java.util.List;
 
 import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.InputStream;
 
 /**
- * 桌宠悬浮窗服务：一个透明的 WebView 悬浮窗，内部用 Spine (WebGL) 渲染明日方舟小人。
- * 窗口本身负责显示与触摸（拖动 / 点击互动），位置移动由本服务的定时器完成。
+ * 桌宠悬浮窗服务：每只桌宠一个透明 WebView 悬浮窗（Spine WebGL 渲染），
+ * 支持同时养 2 只（{@link Unit} 的 slot 0 / slot 1）。
  */
 public class PetService extends Service {
 
-    /**
-     * Service 的字符串（通知标题等）也要跟随 App 语言。
-     * Service 没有 attachBaseContext 的等价入口，这里覆盖 getBaseContext 的时机
-     * 用 attachBaseContext —— 它在 Service 上同样可用。
-     */
     @Override protected void attachBaseContext(Context newBase) {
         super.attachBaseContext(Lang.wrap(newBase));
     }
@@ -63,84 +59,25 @@ public class PetService extends Service {
     public static boolean isRunning() { return sRunning; }
 
     private WindowManager wm;
-    private WebView webView;
-    private WindowManager.LayoutParams lp;
     private final Handler ui = new Handler(Looper.getMainLooper());
 
     private boolean running = false;
-    private boolean pageReady = false;
-    private int winW = 200, winH = 240;
-    private float scale = 1.0f;
+
+    /** 独立触控窗口 / 无障碍状态 / 触摸框比例：两只共用 */
     private boolean useHitLayer = false;
     /** 上次建窗口时无障碍服务是否已就绪，用来判断要不要重建窗口 */
     private boolean lastAccReady = false;
     private float hitRatio = 1.0f;
     private float hitOffsetY = 0f;
-    private View hitView;
-    private WindowManager.LayoutParams hitLp;
 
-    private int state = STATE_IDLE;
-    private boolean dragging = false;
-    private int posX = 0, posY = 0;
-    private float touchX, touchY, winX, winY;
-    private boolean moved = false;
-    private long downTime;
-
-    // ---- 摸头互动 / 拖拽甩出物理 ----
-    /** 拖拽时的瞬时速度（px/s），用于松手后甩出 */
-    private float touchVx = 0, touchVy = 0;
-    private long lastMoveT = 0;
-    private float lastRawX = 0, lastRawY = 0;
-    /** 正在惯性飞行中 */
-    private boolean flinging = false;
-    private float flingVx = 0, flingVy = 0;
-    private long flingLast = 0;
     private static final float FLING_GRAVITY = 2600f;   // dp/s²
     private static final float FLING_MIN_SPEED = 550f;  // dp/s，低于此速度不甩出
+    private static final float WALK_SPEED_DP = 30f;     // dp / 秒
+    private static final long WALK_MAX_MS = 12000;      // 单次行走最长时间
 
-    private static final float WALK_SPEED_DP = 30f; // dp / 秒
-    private static final long WALK_MAX_MS = 12000; // 单次行走最长时间
-    private long walkStartAt = 0;
-    private long lastTick = 0;
-
-    /**
-     * 行走节拍器。
-     *
-     * 之前 startPet 时无条件启动，空闲状态下每 16ms 唤醒一次（60次/秒），
-     * 却什么都不做 —— 待机时白白唤醒 CPU。
-     *
-     * 现在只在真正行走时运行，停下就 removeCallbacks。
-     */
-    private final Runnable walkTick = new Runnable() {
-        @Override public void run() {
-            if (!running) return;
-            tick();
-            // tick 里可能已经结束行走，这时不要再续期
-            if (state == STATE_WALK_L || state == STATE_WALK_R) {
-                ui.postDelayed(this, 16);
-            }
-        }
-    };
-
-    private void startWalkTick() {
-        ui.removeCallbacks(walkTick);
-        ui.postDelayed(walkTick, 16);
-    }
-
-    private void stopWalkTick() {
-        ui.removeCallbacks(walkTick);
-    }
-
-    /**
-     * 息屏时暂停渲染。
-     *
-     * 之前 WebView 的 rAF 循环在息屏后照常跑（WebView 不会自动停），
-     * 桌宠在锁屏状态下仍以 60fps 满速渲染，白耗电。
-     *
-     * 这里监听息屏/亮屏广播，息屏时把 WebView 从窗口移除（彻底停掉 rAF），
-     * 亮屏再挂回去。比重启页面快，也不丢当前动作状态。
-     */
-    private BroadcastReceiver screenReceiver;
+    /** 当前活着的桌宠：slot 0 = 主，slot 1 = 第二只 */
+    private final List<Unit> units = new ArrayList<Unit>();
+    private final java.util.Random rnd = new java.util.Random();
 
     // ------------------------------------------------------------ AI 碎念
 
@@ -149,26 +86,24 @@ public class PetService extends Service {
     /** 正在显示气泡时不叠加新的话 */
     private volatile boolean bubbleShown = false;
 
-    /**
-     * 碎念调度器。
-     *
-     * <p>只负责「到点触发」，真正的文本来自 {@link AiClient} 的本地缓存
-     * （批量预生成，取一句零延迟）。缓存空时用兜底台词。
-     *
-     * <p>轮询间隔 5 秒而不是精确到秒：碎念本来就不需要秒级精度，
-     * 1 分钟一次的唤醒已经够省电。
-     */
     private final Runnable sayTick = new Runnable() {
         @Override public void run() {
             if (!running) return;
-            try { maybeSay(false); } catch (Throwable t) { }
+            try { maybeSay(pickSayUnit(), false); } catch (Throwable t) { }
             ui.postDelayed(this, 5000L);
         }
     };
 
+    /** 轮到哪只说话：只有一只就是它，两只随机挑一个 */
+    private Unit pickSayUnit() {
+        if (units.isEmpty()) return null;
+        if (units.size() == 1) return units.get(0);
+        return units.get(rnd.nextInt(units.size()));
+    }
+
     /** 轻点触发（无论当前是哪种模式，轻点都会说） */
-    private void onTapSay() {
-        try { maybeSay(true); } catch (Throwable t) { }
+    private void onTapSay(Unit u) {
+        try { maybeSay(u, true); } catch (Throwable t) { }
     }
 
     /**
@@ -176,7 +111,8 @@ public class PetService extends Service {
      *
      * @param byTap 是否由轻点触发
      */
-    private void maybeSay(boolean byTap) {
+    private void maybeSay(Unit u, boolean byTap) {
+        if (u == null || u.webView == null) return;
         if (!AiConfig.isEnabled(this)) return;
         int mode = AiConfig.getMode(this);
 
@@ -198,7 +134,7 @@ public class PetService extends Service {
         if (line == null) line = AiLines.fallback(this);
 
         if (line != null && line.length() > 0) {
-            showBubble(line);
+            showBubble(u, line);
             LogCat.log(this, "AI", (byTap ? "tap" : "auto") + (fromAi ? "" : " fallback") + ": " + line);
         }
 
@@ -206,8 +142,7 @@ public class PetService extends Service {
 
         // 缓存快空了就后台补一批
         if (fromAi || AiConfig.isReady(this)) {
-            String name = currentCharacterName();
-            AiClient.refillAsync(this, name);
+            AiClient.refillAsync(this, currentCharacterName(u));
         }
     }
 
@@ -221,7 +156,6 @@ public class PetService extends Service {
         } else if (mode == AiConfig.MODE_RANDOM) {
             int lo = AiConfig.getMinSec(this), hi = AiConfig.getMaxSec(this);
             if (hi < lo) { int t = lo; lo = hi; hi = t; }
-            // 随机区间：lo + [0, hi-lo]
             sec = lo + (int) (Math.random() * (hi - lo + 1));
         } else {
             nextSayAt = 0;   // 仅轻点模式不排期
@@ -230,8 +164,8 @@ public class PetService extends Service {
         nextSayAt = System.currentTimeMillis() + sec * 1000L;
     }
 
-    /** 让页面显示气泡 */
-    private void showBubble(final String text) {
+    /** 让某只宠物显示气泡 */
+    private void showBubble(final Unit u, final String text) {
         final int showSec = AiConfig.getShowSec(this);
         bubbleShown = true;
         // 开了朗读就念出来（在 UI 线程发 TTS 请求没副作用）
@@ -241,7 +175,7 @@ public class PetService extends Service {
         ui.post(new Runnable() { @Override public void run() {
             try {
                 // JSONObject.quote 会把引号/换行转义，避免拼出的 JS 语法错误
-                js("window._say&&window._say(" + JSONObject.quote(text) + "," + showSec + ")");
+                u.js("window._say&&window._say(" + JSONObject.quote(text) + "," + showSec + ")");
             } catch (Throwable e) { }
             ui.postDelayed(new Runnable() { @Override public void run() {
                 bubbleShown = false;
@@ -249,10 +183,10 @@ public class PetService extends Service {
         }});
     }
 
-    /** 当前桌宠的角色名（给 AI 当语气参考） */
-    private String currentCharacterName() {
+    /** 某只宠物的角色名（给 AI 当语气参考） */
+    private String currentCharacterName(Unit u) {
         try {
-            Model m = ModelStore.find(this, Prefs.getModel(this));
+            Model m = ModelStore.find(this, u == null ? Prefs.getModel(this) : u.modelId());
             return m == null ? "" : m.displayName(this);
         } catch (Throwable t) {
             return "";
@@ -270,10 +204,7 @@ public class PetService extends Service {
     };
 
     /**
-     * 按「定时隐藏」设置显示/隐藏桌宠。
-     *
-     * <p>时间区间支持跨零点，例如 23:00 → 07:00：
-     * start &gt; end 时判断条件变成 {@code now >= start || now < end}。
+     * 按「定时隐藏」设置显示/隐藏桌宠（所有宠物）。
      */
     private void applySleepTimer() {
         boolean shouldShow = true;
@@ -290,10 +221,11 @@ public class PetService extends Service {
             }
         }
         try {
-            if (webView != null) {
+            for (Unit u : units) {
+                if (u.webView == null) continue;
                 int want = shouldShow ? View.VISIBLE : View.GONE;
-                if (webView.getVisibility() != want) {
-                    webView.setVisibility(want);
+                if (u.webView.getVisibility() != want) {
+                    u.webView.setVisibility(want);
                     LogCat.log(this, "PET", shouldShow ? "sleep timer: show" : "sleep timer: hide");
                 }
             }
@@ -301,11 +233,7 @@ public class PetService extends Service {
     }
 
     /**
-     * 按「时间段场景模式」自动切换模型。
-     *
-     * <p>夜间区间支持跨零点（如 19:00 → 07:00）：start &gt; end 时判断条件变成
-     * {@code now >= start || now < end}。区间内用「夜间模型」，区间外（白天）用「白天模型」。
-     * 任意一边没设置（空串）或对应模型已被删掉时，保持当前模型不动。
+     * 按「时间段场景模式」自动切换模型（只作用于主宠物 slot 0）。
      */
     private void applySceneMode() {
         if (!Prefs.getSceneOn(this)) return;
@@ -323,8 +251,10 @@ public class PetService extends Service {
         if (target.equals(Prefs.getModel(this))) return;
         Prefs.setModel(this, target);
         LogCat.log(this, "PET", "scene mode: " + (night ? "night" : "day") + " -> " + target);
-        loadPage();
+        if (!units.isEmpty()) units.get(0).loadPage();
     }
+
+    private BroadcastReceiver screenReceiver;
 
     private void registerScreenReceiver() {
         try {
@@ -334,25 +264,25 @@ public class PetService extends Service {
                     if (Intent.ACTION_SCREEN_OFF.equals(a)) {
                         LogCat.log(PetService.this, "PET", "screen off, pause render");
                         ui.post(new Runnable() { @Override public void run() {
-                            try {
-                                if (webView != null) {
-                                    /**
-                                     * 只暂停这个 WebView 的 JS 与渲染。
-                                     * 不用 pauseTimers()：它是全局开关，
-                                     * 会连带暂停预览生成用的 WebView，导致预览图空白。
-                                     */
-                                    webView.onPause();
-                                }
-                            } catch (Throwable t) { }
+                            for (Unit u : units) {
+                                try {
+                                    if (u.webView != null) {
+                                        /**
+                                         * 只暂停这个 WebView 的 JS 与渲染。
+                                         * 不用 pauseTimers()：它是全局开关，
+                                         * 会连带暂停预览生成用的 WebView。
+                                         */
+                                        u.webView.onPause();
+                                    }
+                                } catch (Throwable t) { }
+                            }
                         }});
                     } else if (Intent.ACTION_SCREEN_ON.equals(a)) {
                         LogCat.log(PetService.this, "PET", "screen on, resume render");
                         ui.post(new Runnable() { @Override public void run() {
-                            try {
-                                if (webView != null) {
-                                    webView.onResume();
-                                }
-                            } catch (Throwable t) { }
+                            for (Unit u : units) {
+                                try { if (u.webView != null) u.webView.onResume(); } catch (Throwable t) { }
+                            }
                         }});
                     }
                 }
@@ -389,14 +319,15 @@ public class PetService extends Service {
         bubbleShown = false;
         if (!AiConfig.isEnabled(this)) return;
         // 先在后台预热一批缓存，避免第一次说话时等 API
-        AiClient.refillAsync(this, currentCharacterName());
+        AiClient.refillAsync(this, currentCharacterName(units.isEmpty() ? null : units.get(0)));
         ui.postDelayed(sayTick, 5000L);
     }
 
     @Override public int onStartCommand(Intent intent, int flags, int startId) {
         String action = intent == null ? null : intent.getAction();
         if (ACTION_SNAP.equals(action)) {
-            if (running && webView != null) js("window.__snap&&window.__snap()");
+            // 截图只截主宠物
+            if (running && !units.isEmpty()) units.get(0).js("window.__snap&&window.__snap()");
             return START_STICKY;
         }
         if (ACTION_STOP.equals(action)) {
@@ -408,31 +339,20 @@ public class PetService extends Service {
             startForeground(NOTIF_ID, buildNotification());
         } catch (Throwable t) { Log.w(TAG, "startForeground failed: " + t); }
         if (ACTION_RELOAD.equals(action) || ACTION_START.equals(action) || intent == null) {
-            if (running && webView != null) {
+            if (running && !units.isEmpty()) {
                 // 独立触控窗口 / 无障碍覆盖层开关变了：窗口类型和触摸标志要重建
                 boolean needRebuild = (Prefs.getHitLayer(this) != useHitLayer)
                         || (AsterAccessibilityService.isReady() != lastAccReady);
-                if (needRebuild) {
-                    int keepX = posX, keepY = posY;
-                    removeWindow();
-                    buildWindow();
-                    posX = keepX; posY = keepY;
-                    moveTo(keepX, keepY);
-                    loadPage();
+                // 第二只是否启用 / 数量变化 → 也要重建
+                boolean countChanged = (units.size() != (wantSecond() ? 2 : 1));
+                if (needRebuild || countChanged) {
+                    rebuildUnits();
                     return START_STICKY;
                 }
-                // 已运行：重新加载页面（切换模型 / 修改设置后调用）
-                int oldW = winW, oldH = winH;
-                applySize();
-                if (lp != null && webView != null && (oldW != winW || oldH != winH)) {
-                    lp.width = winW; lp.height = winH;
-                    try { wm.updateViewLayout(webView, lp); } catch (Throwable t) { }
-                    moveTo(posX, posY);
-                }
-                loadPage();
-            } else {
-                startPet();
+                for (Unit u : units) u.reload();
+                return START_STICKY;
             }
+            startPet();
         }
         return START_STICKY;
     }
@@ -453,9 +373,9 @@ public class PetService extends Service {
     private void startPet() {
         if (running) return;
         try {
-            buildWindow();
-            running = true; sRunning = true;
-            loadPage();
+            running = true;
+            createUnits();
+            sRunning = true;
             startSleepCheck();
             startSayTick();
         } catch (Throwable t) {
@@ -466,11 +386,274 @@ public class PetService extends Service {
         }
     }
 
-    private void buildWindow() {
-        removeWindow();
-        Context themed = this;
+    /** 第二只宠物是否启用（要开了开关且模型还存在） */
+    private boolean wantSecond() {
+        if (!Prefs.getPet2On(this)) return false;
+        String id = Prefs.getPet2Model(this);
+        return id != null && id.length() > 0 && ModelStore.exists(this, id);
+    }
+
+    /** 启动时：按设置建 1~2 只并加载 */
+    private void createUnits() {
+        for (Unit u : units) u.removeWindow();
+        units.clear();
+        units.add(new Unit(0));
+        if (wantSecond()) units.add(new Unit(1));
+        for (Unit u : units) { u.build(); u.loadPage(); }
+    }
+
+    /** 设置变更后重建窗口（尽量保留各只原来的位置） */
+    private void rebuildUnits() {
+        int[] xs = new int[2], ys = new int[2];
+        boolean[] has = new boolean[2];
+        for (Unit u : units) { xs[u.slot] = u.posX; ys[u.slot] = u.posY; has[u.slot] = true; }
+        for (Unit u : units) { u.stopWalkTick(); ui.removeCallbacks(u.flingTick); u.removeWindow(); }
+        units.clear();
+        units.add(new Unit(0));
+        if (wantSecond()) units.add(new Unit(1));
+        for (Unit u : units) {
+            u.build();
+            if (has[u.slot]) {
+                u.posX = u.clampX(xs[u.slot]); u.posY = u.clampY(ys[u.slot]);
+                u.moveTo(u.posX, u.posY);
+            }
+            u.loadPage();
+        }
+    }
+
+    private int dp(float v) { return Math.round(v * getResources().getDisplayMetrics().density); }
+
+    private int walkSpeedPx() { return Math.max(8, dp(WALK_SPEED_DP)); }
+
+    /** 屏幕可用宽度（横屏时会扣除导航栏，竖屏通常等于全宽） */
+    private int screenW() {
+        int w = getResources().getDisplayMetrics().widthPixels;
         try {
-            themed = new android.view.ContextThemeWrapper(this, android.R.style.Theme_DeviceDefault_NoActionBar);
+            android.util.DisplayMetrics dm = new android.util.DisplayMetrics();
+            WindowManager wm2 = (WindowManager) getSystemService(Context.WINDOW_SERVICE);
+            if (wm2 != null && Build.VERSION.SDK_INT >= 17) {
+                wm2.getDefaultDisplay().getMetrics(dm);
+                if (dm.widthPixels > 0) w = dm.widthPixels;
+            }
+        } catch (Throwable t) { }
+        return w;
+    }
+
+    private int screenH() {
+        int h = getResources().getDisplayMetrics().heightPixels;
+        try {
+            android.util.DisplayMetrics dm = new android.util.DisplayMetrics();
+            WindowManager wm2 = (WindowManager) getSystemService(Context.WINDOW_SERVICE);
+            if (wm2 != null) {
+                wm2.getDefaultDisplay().getMetrics(dm);
+                if (dm.heightPixels > 0) h = dm.heightPixels;
+            }
+        } catch (Throwable t) { }
+
+        // 主动扣掉导航栏高度（手势条 / 三键导航都算）
+        int navH = navBarHeight();
+        if (navH > 0 && navH < h / 3) {
+            h -= navH;
+            LogCat.log(this, "SIZE", "screenH=" + h + " (nav=" + navH + ")");
+        }
+        return h;
+    }
+
+    /** 导航栏实际高度（px）。查不到时按手势导航 24dp 估算。 */
+    private int navBarHeight() {
+        try {
+            if (Build.VERSION.SDK_INT >= 30) {
+                android.view.WindowMetrics wme = wm.getMaximumWindowMetrics();
+                int n = wme.getWindowInsets().getInsetsIgnoringVisibility(
+                        android.view.WindowInsets.Type.navigationBars()).bottom;
+                if (n > 0) return n;
+            }
+        } catch (Throwable t) { }
+        try {
+            int id = getResources().getIdentifier("navigation_bar_height", "dimen", "android");
+            if (id > 0) {
+                int px = getResources().getDimensionPixelSize(id);
+                if (px > 0) return px;
+            }
+        } catch (Throwable t) { }
+        return dp(24);
+    }
+
+    private int overlayType() {
+        // Android 12+ 会把「不可触摸的悬浮窗」压到 80% 不透明度。
+        // 无障碍覆盖层不受这条限制，用它就恢复正常。
+        if (useHitLayer && AsterAccessibilityService.isReady()) {
+            return WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY;
+        }
+        return WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY;   // minSdk 26
+    }
+
+    /** 加窗口用的 WindowManager：无障碍覆盖层模式下要用无障碍服务的那个 */
+    private WindowManager activeWm() {
+        if (useHitLayer && AsterAccessibilityService.isReady()) {
+            WindowManager aw = AsterAccessibilityService.windowManager();
+            if (aw != null) return aw;
+        }
+        return wm;
+    }
+
+    // ------------------------------------------------------------- lifecycle
+
+    private void stopEverything() {
+        running = false; sRunning = false;
+        for (Unit u : units) {
+            u.state = STATE_IDLE;
+            u.loadGen++;
+            ui.removeCallbacks(u.walkTick);
+            ui.removeCallbacks(u.flingTick);
+            u.removeWindow();
+        }
+        units.clear();
+        ui.removeCallbacks(sayTick);
+        nextSayAt = 0;
+        bubbleShown = false;
+        try { stopForeground(true); } catch (Throwable t) { }
+        stopSelf();
+    }
+
+    private void createChannel() {
+        if (Build.VERSION.SDK_INT >= 26) {
+            try {
+                NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
+                if (nm != null && nm.getNotificationChannel(CHANNEL_ID) == null) {
+                    NotificationChannel ch = new NotificationChannel(CHANNEL_ID, getString(R.string.notif_channel), NotificationManager.IMPORTANCE_LOW);
+                    ch.setShowBadge(false);
+                    ch.setDescription(getString(R.string.notif_channel_desc));
+                    nm.createNotificationChannel(ch);
+                }
+            } catch (Throwable t) { }
+        }
+    }
+
+    private Notification buildNotification() {
+        Intent stop = new Intent(this, PetService.class).setAction(ACTION_STOP);
+        PendingIntent pi = PendingIntent.getService(this, 1, stop,
+                Build.VERSION.SDK_INT >= 23 ? PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE : PendingIntent.FLAG_UPDATE_CURRENT);
+        Notification.Builder b;
+        if (Build.VERSION.SDK_INT >= 26) b = new Notification.Builder(this, CHANNEL_ID);
+        else b = new Notification.Builder(this);
+        b.setSmallIcon(android.R.drawable.ic_menu_compass)
+         .setContentTitle(getString(R.string.notif_title))
+         .setContentText(getString(R.string.notif_text))
+         .setOngoing(true);
+        if (Build.VERSION.SDK_INT >= 23) {
+            try {
+                b.addAction(new Notification.Action.Builder(
+                        android.R.drawable.ic_menu_close_clear_cancel, getString(R.string.notif_stop), pi).build());
+            } catch (Throwable t) { }
+        }
+        try {
+            Intent open = new Intent(this, MainActivity.class);
+            open.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+            PendingIntent po = PendingIntent.getActivity(this, 2, open,
+                    Build.VERSION.SDK_INT >= 23 ? PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE : PendingIntent.FLAG_UPDATE_CURRENT);
+            b.setContentIntent(po);
+        } catch (Throwable t) { }
+        if (Build.VERSION.SDK_INT >= 16) return b.build();
+        return b.getNotification();
+    }
+
+    // ================================================================ Unit（一只宠物）
+
+    /**
+     * 一只桌宠 = 一套窗口（WebView + 可选触摸层）+ 自己的状态机。
+     *
+     * <p>slot 0 是主宠物（model / pos_x），slot 1 是第二只（model2 / pos2_x）。
+     * 模型、位置、大小倍率是各自的；其它显示设置两只共用。
+     */
+    private final class Unit {
+
+        final int slot;
+
+        WebView webView;
+        WindowManager.LayoutParams lp;
+        View hitView;
+        WindowManager.LayoutParams hitLp;
+
+        boolean pageReady = false;
+        int winW = 200, winH = 240;
+        float scale = 1f;
+
+        int state = STATE_IDLE;
+        boolean dragging = false;
+        int posX = 0, posY = 0;
+        float touchX, touchY, winX, winY;
+        boolean moved = false;
+        long downTime;
+
+        float touchVx = 0, touchVy = 0;
+        long lastMoveT = 0;
+        float lastRawX = 0, lastRawY = 0;
+        boolean flinging = false;
+        float flingVx = 0, flingVy = 0;
+        long flingLast = 0;
+
+        long walkStartAt = 0;
+        long lastTick = 0;
+
+        volatile java.io.File currentRoot;
+        volatile int loadGen = 0;
+
+        Unit(int slot) { this.slot = slot; }
+
+        /** 这只宠物当前用的模型 id */
+        String modelId() {
+            return slot == 0 ? Prefs.getModel(PetService.this) : Prefs.getPet2Model(PetService.this);
+        }
+
+        int savedPosX() {
+            return slot == 0 ? Prefs.getPosX(PetService.this) : Prefs.getPos2X(PetService.this);
+        }
+        int savedPosY() {
+            return slot == 0 ? Prefs.getPosY(PetService.this) : Prefs.getPos2Y(PetService.this);
+        }
+        void savePos() {
+            if (slot == 0) Prefs.setPos(PetService.this, posX, posY);
+            else Prefs.setPos2(PetService.this, posX, posY);
+        }
+
+        /** 设置变更后重新适配 + 重载页面（保持原位置） */
+        void reload() {
+            int oldW = winW, oldH = winH;
+            applySize();
+            if (lp != null && webView != null && (oldW != winW || oldH != winH)) {
+                lp.width = winW; lp.height = winH;
+                try { wm.updateViewLayout(webView, lp); } catch (Throwable t) { }
+                moveTo(posX, posY);
+            }
+            loadPage();
+        }
+
+private final Runnable walkTick = new Runnable() {
+        @Override public void run() {
+            if (!running) return;
+            tick();
+            // tick 里可能已经结束行走，这时不要再续期
+            if (state == STATE_WALK_L || state == STATE_WALK_R) {
+                ui.postDelayed(this, 16);
+            }
+        }
+    };
+
+private void startWalkTick() {
+        ui.removeCallbacks(walkTick);
+        ui.postDelayed(walkTick, 16);
+    }
+
+private void stopWalkTick() {
+        ui.removeCallbacks(walkTick);
+    }
+
+private void build() {
+        removeWindow();
+        Context themed = PetService.this;
+        try {
+            themed = new android.view.ContextThemeWrapper(PetService.this, android.R.style.Theme_DeviceDefault_NoActionBar);
         } catch (Throwable t) { }
         webView = new WebView(themed);
         webView.setBackgroundColor(Color.TRANSPARENT);
@@ -557,12 +740,17 @@ public class PetService extends Service {
 
         applySize();
         int screenW = screenW(), screenH = screenH();
-        int sx = Prefs.getPosX(this), sy = Prefs.getPosY(this);
+        int sx = savedPosX(), sy = savedPosY();
         if (sx == Integer.MIN_VALUE || sy == Integer.MIN_VALUE) {
-            posX = (screenW - winW) / 2;
-            // 默认让脚底贴近屏幕底部上方一点
-            // 贴底，留 8dp 安全边距避免紧贴导航栏
-            posY = Math.max(0, screenH - winH - dp(8));
+            if (slot == 0) {
+                posX = (screenW - winW) / 2;
+                // 贴底，留 8dp 安全边距避免紧贴导航栏
+                posY = Math.max(0, screenH - winH - dp(8));
+            } else {
+                // 第二只默认放左下角，别和主宠物叠在一起
+                posX = dp(8);
+                posY = Math.max(0, screenH - winH - dp(8));
+            }
         } else {
             posX = clampX(sx); posY = clampY(sy);
         }
@@ -598,15 +786,14 @@ public class PetService extends Service {
         if (useHitLayer) addHitWindow();
     }
 
-    /** 独立触摸层：一个透明小窗口，只负责接收拖拽/点击 */
-    private void addHitWindow() {
+private void addHitWindow() {
         try {
             int hw = Math.max(dp(36), Math.round(winW * hitRatio));
             int hh = Math.max(dp(36), Math.round(winH * hitRatio));
             int offX = (winW - hw) / 2;
             int offY = (winH - hh) / 2 + Math.round(winH * hitOffsetY);
 
-            View v = new View(this);
+            View v = new View(PetService.this);
             v.setBackgroundColor(0x00000000);
 
             hitLp = new WindowManager.LayoutParams();
@@ -635,7 +822,7 @@ public class PetService extends Service {
         }
     }
 
-    private void removeHitWindow() {
+private void removeHitWindow() {
         if (hitView != null) {
             try { wm.removeView(hitView); } catch (Throwable t) { }
             hitView = null;
@@ -643,25 +830,7 @@ public class PetService extends Service {
         hitLp = null;
     }
 
-    private int overlayType() {
-        // Android 12+ 会把「不可触摸的悬浮窗」压到 80% 不透明度（独立触控窗口启用时
-        // 渲染窗口必须 FLAG_NOT_TOUCHABLE）。无障碍覆盖层不受这条限制，用它就恢复正常。
-        if (useHitLayer && AsterAccessibilityService.isReady()) {
-            return WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY;
-        }
-        return WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY;   // minSdk 26
-    }
-
-    /** 加窗口用的 WindowManager：无障碍覆盖层模式下要用无障碍服务的那个 */
-    private WindowManager activeWm() {
-        if (useHitLayer && AsterAccessibilityService.isReady()) {
-            WindowManager aw = AsterAccessibilityService.windowManager();
-            if (aw != null) return aw;
-        }
-        return wm;
-    }
-
-    private void removeWindow() {
+private void removeWindow() {
         removeHitWindow();
         if (webView != null) {
             try { wm.removeView(webView); } catch (Throwable t) { }
@@ -670,14 +839,11 @@ public class PetService extends Service {
         }
     }
 
-    private int dp(float v) { return Math.round(v * getResources().getDisplayMetrics().density); }
-
-    private int walkSpeedPx() { return Math.max(8, dp(30)); }
-
-    private void applySize() {
-        scale = Prefs.getScale(this);
-        int wDp = Prefs.getWinW(this);
-        int hDp = Prefs.getWinH(this);
+private void applySize() {
+        float mul = (slot == 1) ? Prefs.getPet2Scale(PetService.this) : 1f;
+        scale = Prefs.getScale(PetService.this) * mul;
+        int wDp = Prefs.getWinW(PetService.this);
+        int hDp = Prefs.getWinH(PetService.this);
         // 窗口尺寸 = 基准尺寸 × 整体大小。模型填满窗口，
         // 所以缩放窗口就等于缩放模型，不会留下大片透明空白（那片空白会挡住触摸）。
         //
@@ -704,96 +870,23 @@ public class PetService extends Service {
         h = Math.min(h, Math.max(dp(120), availH));
         winW = w;
         winH = h;
-        useHitLayer = Prefs.getHitLayer(this);
-        hitRatio = Prefs.getHitRatio(this);
-        hitOffsetY = Prefs.getHitOffsetY(this);
+        useHitLayer = Prefs.getHitLayer(PetService.this);
+        hitRatio = Prefs.getHitRatio(PetService.this);
+        hitOffsetY = Prefs.getHitOffsetY(PetService.this);
         lastAccReady = AsterAccessibilityService.isReady();
     }
 
-    /**
-     * 位置限制：窗口必须完整留在屏幕内。
-     *
-     * 之前用 ±winH/2 做边界，允许窗口一半露出屏幕，
-     * 大窗口（如 500dp）时下半身就会被切掉。
-     */
-    private int clampX(int x) {
+private int clampX(int x) {
         int sw = screenW();
         return Math.max(0, Math.min(Math.max(0, sw - winW), x));
     }
 
-    private int clampY(int y) {
+private int clampY(int y) {
         int sh = screenH();
         return Math.max(0, Math.min(Math.max(0, sh - winH), y));
     }
 
-    /** 屏幕可用宽度（横屏时会扣除导航栏，竖屏通常等于全宽） */
-    private int screenW() {
-        int w = getResources().getDisplayMetrics().widthPixels;
-        try {
-            android.util.DisplayMetrics dm = new android.util.DisplayMetrics();
-            WindowManager wm2 = (WindowManager) getSystemService(Context.WINDOW_SERVICE);
-            if (wm2 != null && Build.VERSION.SDK_INT >= 17) {
-                wm2.getDefaultDisplay().getMetrics(dm);
-                if (dm.widthPixels > 0) w = dm.widthPixels;
-            }
-        } catch (Throwable t) { }
-        return w;
-    }
-
-    /**
-     * 屏幕可用高度（不含导航栏）。
-     *
-     * 踩过的坑：
-     *   1. getRealMetrics() 含导航栏 → 窗口底被导航栏盖住，腿被切
-     *   2. getMetrics() 在 HarmonyOS 手势导航下**也**返回全屏高度(2340)，
-     *      实测窗口底边落到 2320，而导航栏从 2279 开始 → 盖住 41px
-     *
-     * 所以这里必须主动查导航栏高度并扣掉，不能指望 getMetrics。
-     */
-    private int screenH() {
-        int h = getResources().getDisplayMetrics().heightPixels;
-        try {
-            android.util.DisplayMetrics dm = new android.util.DisplayMetrics();
-            WindowManager wm2 = (WindowManager) getSystemService(Context.WINDOW_SERVICE);
-            if (wm2 != null) {
-                wm2.getDefaultDisplay().getMetrics(dm);
-                if (dm.heightPixels > 0) h = dm.heightPixels;
-            }
-        } catch (Throwable t) { }
-
-        // 主动扣掉导航栏高度（手势条 / 三键导航都算）
-        int navH = navBarHeight();
-        if (navH > 0 && navH < h / 3) {
-            h -= navH;
-            LogCat.log(this, "SIZE", "screenH=" + h + " (nav=" + navH + ")");
-        }
-        return h;
-    }
-
-    /** 导航栏实际高度（px）。查不到时按手势导航 24dp 估算。 */
-    private int navBarHeight() {
-        // 优先用 WindowInsets（最准）
-        try {
-            if (Build.VERSION.SDK_INT >= 30) {
-                android.view.WindowMetrics wme = wm.getMaximumWindowMetrics();
-                int n = wme.getWindowInsets().getInsetsIgnoringVisibility(
-                        android.view.WindowInsets.Type.navigationBars()).bottom;
-                if (n > 0) return n;
-            }
-        } catch (Throwable t) { }
-        // 退回读系统资源
-        try {
-            int id = getResources().getIdentifier("navigation_bar_height", "dimen", "android");
-            if (id > 0) {
-                int px = getResources().getDimensionPixelSize(id);
-                if (px > 0) return px;
-            }
-        } catch (Throwable t) { }
-        // 最后兜底：手势导航条约 24dp
-        return dp(24);
-    }
-
-    private void moveTo(int x, int y) {
+private void moveTo(int x, int y) {
         posX = clampX(x); posY = clampY(y);
         if (lp != null && webView != null) {
             lp.x = posX; lp.y = posY;
@@ -806,22 +899,17 @@ public class PetService extends Service {
         }
     }
 
-    private volatile java.io.File currentRoot;
-
-    private java.io.File pageRoot() {
+private java.io.File pageRoot() {
         if (currentRoot == null) currentRoot = new java.io.File(getCacheDir(), "petrun");
         return currentRoot;
     }
 
-    /** 每次 loadPage 递增；后台构建完成后只有最新一代才允许落地 */
-    private volatile int loadGen = 0;
-
-    private void loadPage() {
+private void loadPage() {
         if (webView == null) return;
         pageReady = false;
         state = STATE_IDLE;
         final int gen = ++loadGen;
-        final Model m = ModelStore.find(this, Prefs.getModel(this));
+        final Model m = ModelStore.find(PetService.this, modelId());
         /*
          * 没有可用模型（内置已清空 + 用户还没导入）。
          *
@@ -829,8 +917,8 @@ public class PetService extends Service {
          * 提示用户去导入，然后停掉服务。
          */
         if (m == null) {
-            ToastUtil.show(this, getString(R.string.err_no_model));
-            stopEverything();
+            ToastUtil.show(PetService.this, getString(R.string.err_no_model));
+            if (slot == 0) stopEverything();
             return;
         }
         new Thread(new Runnable() { @Override public void run() {
@@ -848,11 +936,7 @@ public class PetService extends Service {
         }}).start();
     }
 
-    // ------------------------------------------------------------ html builder
-
-    // ------------------------------------------------------------------- touch
-
-    private boolean handleTouch(MotionEvent ev) {
+private boolean handleTouch(MotionEvent ev) {
         switch (ev.getActionMasked()) {
             case MotionEvent.ACTION_DOWN:
                 // 摸到正在飞的桌宠：立刻停住，不再飞
@@ -895,19 +979,19 @@ public class PetService extends Service {
                         float localY = ev.getRawY() - posY;
                         boolean head = localY < winH * 0.42f;
                         js("window._onTap&&window._onTap(" + (head ? "'head'" : "'body'") + ")");
-                        onTapSay();          // 轻点说一句话
+                        PetService.this.onTapSay(Unit.this);          // 轻点说一句话
                     } else if (!wasDrag) {
                         // 长按（≥600ms 没拖动）：特殊动作
                         try { webView.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS); } catch (Throwable t) { }
                         js("window._onTap&&window._onTap('special')");
-                        onTapSay();
+                        PetService.this.onTapSay(Unit.this);
                     } else if (wasDrag) {
                         float dens = getResources().getDisplayMetrics().density;
                         float speed = (float) Math.hypot(touchVx, touchVy) / dens;
                         if (speed > FLING_MIN_SPEED) {
                             startFling(touchVx, touchVy);
                         } else {
-                            Prefs.setPos(this, posX, posY);
+                            savePos();
                         }
                     }
                 }
@@ -916,10 +1000,7 @@ public class PetService extends Service {
         return false;
     }
 
-    // ------------------------------------------------------------ 甩出物理
-
-    /** 松手后按当前速度甩出去，受重力下落、撞墙/落地反弹，停稳后保存位置 */
-    private void startFling(float vx, float vy) {
+private void startFling(float vx, float vy) {
         flinging = true;
         flingVx = vx;
         flingVy = vy;
@@ -928,7 +1009,7 @@ public class PetService extends Service {
         ui.postDelayed(flingTick, 16);
     }
 
-    private final Runnable flingTick = new Runnable() {
+private final Runnable flingTick = new Runnable() {
         @Override public void run() {
             if (!running || !flinging) return;
             long now = System.currentTimeMillis();
@@ -966,16 +1047,14 @@ public class PetService extends Service {
                     && Math.abs(flingVy) < 30 * dens;
             if (rest) {
                 flinging = false;
-                Prefs.setPos(PetService.this, posX, posY);
+                savePos();
                 return;
             }
             ui.postDelayed(this, 16);
         }
     };
 
-    // ---------------------------------------------------------------- walking
-
-    private void tick() {
+private void tick() {
         long now = System.currentTimeMillis();
         if (lastTick == 0) { lastTick = now; return; }
         float dt = Math.min((now - lastTick) / 1000f, 0.05f);
@@ -989,14 +1068,14 @@ public class PetService extends Service {
         if (clamped != nx) endWalk(); // 到达屏幕边缘，停下回到待机
     }
 
-    private void endWalk() {
+private void endWalk() {
         state = STATE_IDLE;
         stopWalkTick();
-        Prefs.setPos(this, posX, posY);
+        savePos();
         js("window._stopWalk&&window._stopWalk()");
     }
 
-    private void js(String script) {
+private void js(String script) {
         if (webView == null) return;
         try {
             if (Build.VERSION.SDK_INT >= 19) webView.evaluateJavascript(script, null);
@@ -1004,9 +1083,7 @@ public class PetService extends Service {
         } catch (Throwable t) { }
     }
 
-    // ------------------------------------------------------------- js bridge
-
-    private class JsBridge {
+private class JsBridge {
         /** 页面截图回调：dataUrl 是 "data:image/png;base64,..." 透明背景 PNG */
         @JavascriptInterface public void onSnap(final String dataUrl) {
             ui.post(new Runnable() { @Override public void run() {
@@ -1066,7 +1143,7 @@ public class PetService extends Service {
                 } else if ("I".equals(s) || "S".equals(s) || "L".equals(s) || "P".equals(s) || "A".equals(s)) {
                     if (state != STATE_IDLE) {
                         state = STATE_IDLE; stopWalkTick();
-                        Prefs.setPos(PetService.this, posX, posY);
+                        savePos();
                     }
                 }
             }});
@@ -1132,62 +1209,5 @@ public class PetService extends Service {
             }});
         }
     }
-
-    // ------------------------------------------------------------- lifecycle
-
-    private void stopEverything() {
-        running = false; sRunning = false;
-        pageReady = false;
-        state = STATE_IDLE;      // 复位，避免重启后残留行走状态
-        loadGen++;
-        ui.removeCallbacks(walkTick);
-        ui.removeCallbacks(sayTick);
-        nextSayAt = 0;
-        bubbleShown = false;
-        removeWindow();
-        try { stopForeground(true); } catch (Throwable t) { }
-        stopSelf();
-    }
-
-    private void createChannel() {
-        if (Build.VERSION.SDK_INT >= 26) {
-            try {
-                NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
-                if (nm != null && nm.getNotificationChannel(CHANNEL_ID) == null) {
-                    NotificationChannel ch = new NotificationChannel(CHANNEL_ID, getString(R.string.notif_channel), NotificationManager.IMPORTANCE_LOW);
-                    ch.setShowBadge(false);
-                    ch.setDescription(getString(R.string.notif_channel_desc));
-                    nm.createNotificationChannel(ch);
-                }
-            } catch (Throwable t) { }
-        }
-    }
-
-    private Notification buildNotification() {
-        Intent stop = new Intent(this, PetService.class).setAction(ACTION_STOP);
-        PendingIntent pi = PendingIntent.getService(this, 1, stop,
-                Build.VERSION.SDK_INT >= 23 ? PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE : PendingIntent.FLAG_UPDATE_CURRENT);
-        Notification.Builder b;
-        if (Build.VERSION.SDK_INT >= 26) b = new Notification.Builder(this, CHANNEL_ID);
-        else b = new Notification.Builder(this);
-        b.setSmallIcon(android.R.drawable.ic_menu_compass)
-         .setContentTitle(getString(R.string.notif_title))
-         .setContentText(getString(R.string.notif_text))
-         .setOngoing(true);
-        if (Build.VERSION.SDK_INT >= 23) {
-            try {
-                b.addAction(new Notification.Action.Builder(
-                        android.R.drawable.ic_menu_close_clear_cancel, getString(R.string.notif_stop), pi).build());
-            } catch (Throwable t) { }
-        }
-        try {
-            Intent open = new Intent(this, MainActivity.class);
-            open.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
-            PendingIntent po = PendingIntent.getActivity(this, 2, open,
-                    Build.VERSION.SDK_INT >= 23 ? PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE : PendingIntent.FLAG_UPDATE_CURRENT);
-            b.setContentIntent(po);
-        } catch (Throwable t) { }
-        if (Build.VERSION.SDK_INT >= 16) return b.build();
-        return b.getNotification();
     }
 }

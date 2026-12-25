@@ -102,6 +102,12 @@
     <string name="dialog_reset_all_msg">Display, touch and action settings will return to their defaults. Imported models are not affected.</string>
     <string name="dialog_reset">Reset</string>
     <string name="toast_reset_done">Settings restored to defaults</string>
+    <string name="section_multi">Multi-pet</string>
+    <string name="toggle_pet2">Second pet</string>
+    <string name="hint_pet2">Show a second pet at the same time — it has its own model, position and size.</string>
+    <string name="item_pet2_model">Second pet model</string>
+    <string name="item_pet2_model_unset">Not set</string>
+    <string name="seek_pet2_scale">Second pet size</string>
 
     <string name="section_power">Power</string>
     <string name="toggle_sleep_timer">Auto-hide on schedule</string>

@@ -97,6 +97,12 @@
     <string name="dialog_reset_all_msg">顯示、觸控與動作設定會恢復預設值。已匯入的模型不受影響。</string>
     <string name="dialog_reset">重設</string>
     <string name="toast_reset_done">設定已恢復預設</string>
+    <string name="section_multi">多寵物</string>
+    <string name="toggle_pet2">第二隻寵物</string>
+    <string name="hint_pet2">同時養兩隻：第二隻有各自的模型、位置和大小。</string>
+    <string name="item_pet2_model">第二隻的模型</string>
+    <string name="item_pet2_model_unset">未選擇</string>
+    <string name="seek_pet2_scale">第二隻大小</string>
 
     <string name="section_power">省電</string>
     <string name="toggle_sleep_timer">定時自動隱藏</string>
